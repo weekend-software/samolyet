@@ -1,0 +1,100 @@
+// Pure ring logic — no Three.js dependency.
+(function () {
+  const RING_RADIUS = 18;
+  const RING_THICKNESS = 1.5;
+  const BASE_POINTS = 100;
+  const STREAK_BONUS = 25;
+
+  function createRing(id, center, heading) {
+    return {
+      id: id,
+      center: { x: center.x, y: center.y, z: center.z },
+      heading: heading,
+      radius: RING_RADIUS,
+      passed: false
+    };
+  }
+
+  function normal(heading) {
+    return { x: Math.sin(heading), y: 0, z: Math.cos(heading) };
+  }
+
+  function lateral(heading) {
+    return { x: Math.cos(heading), y: 0, z: -Math.sin(heading) };
+  }
+
+  function signedDist(pos, ring) {
+    const n = normal(ring.heading);
+    return (pos.x - ring.center.x) * n.x + (pos.z - ring.center.z) * n.z;
+  }
+
+  function generateNextRing(prev, rng) {
+    rng = rng || Math.random;
+    const newHeading = prev.heading + (rng() - 0.5) * 0.6;
+    const forward = normal(newHeading);
+    const side = lateral(newHeading);
+    const distance = 250 + rng() * 100;
+    const lateralOffset = (rng() - 0.5) * 240;
+    const center = {
+      x: prev.center.x + forward.x * distance + side.x * lateralOffset,
+      y: 80 + rng() * 140,
+      z: prev.center.z + forward.z * distance + side.z * lateralOffset
+    };
+    return createRing(prev.id + 1, center, newHeading);
+  }
+
+  function checkRingPass(prevPos, currPos, ring) {
+    const prevD = signedDist(prevPos, ring);
+    const currD = signedDist(currPos, ring);
+    // crossing when the sign of signed distance flips
+    if (prevD === 0 || currD === 0) {
+      // treat exact zero as a crossing attempt
+      if (prevD === 0 && currD === 0) return false;
+    }
+    if ((prevD > 0 && currD <= 0) || (prevD < 0 && currD >= 0)) {
+      // crossing point = lerp along segment
+      const t = prevD / (prevD - currD);
+      const cross = {
+        x: prevPos.x + (currPos.x - prevPos.x) * t,
+        y: prevPos.y + (currPos.y - prevPos.y) * t,
+        z: prevPos.z + (currPos.z - prevPos.z) * t
+      };
+      const dx = cross.x - ring.center.x;
+      const dy = cross.y - ring.center.y;
+      const dz = cross.z - ring.center.z;
+      const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      return dist <= ring.radius;
+    }
+    return false;
+  }
+
+  function ringScore(streak) {
+    return BASE_POINTS + STREAK_BONUS * Math.max(0, streak);
+  }
+
+  function createRingSet() {
+    return { rings: [createRing(1, { x: 0, y: 150, z: 300 }, 0)] };
+  }
+
+  function advanceRing(set, rng) {
+    rng = rng || Math.random;
+    const first = set.rings[0];
+    if (!first) return set;
+    const next = generateNextRing(first, rng);
+    set.rings = [next];
+    return set;
+  }
+
+  globalThis.Rings = {
+    RING_RADIUS: RING_RADIUS,
+    RING_THICKNESS: RING_THICKNESS,
+    BASE_POINTS: BASE_POINTS,
+    STREAK_BONUS: STREAK_BONUS,
+    createRing: createRing,
+    generateNextRing: generateNextRing,
+    checkRingPass: checkRingPass,
+    ringScore: ringScore,
+    createRingSet: createRingSet,
+    advanceRing: advanceRing
+  };
+})();

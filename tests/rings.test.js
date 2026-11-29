@@ -1,0 +1,69 @@
+const test = require('node:test');
+const assert = require('node:assert');
+require('../src/logic/rings.js');
+const { RING_RADIUS, BASE_POINTS, STREAK_BONUS, createRing, generateNextRing, checkRingPass, ringScore, createRingSet, advanceRing } = globalThis.Rings;
+
+test('createRing returns a ring with all fields', () => {
+  const r = createRing(1, { x: 0, y: 150, z: 300 }, 0);
+  assert.strictEqual(r.id, 1);
+  assert.deepStrictEqual(r.center, { x: 0, y: 150, z: 300 });
+  assert.strictEqual(r.heading, 0);
+  assert.strictEqual(r.radius, RING_RADIUS);
+  assert.strictEqual(r.passed, false);
+});
+
+test('generateNextRing produces a ring ahead of prev', () => {
+  const prev = createRing(1, { x: 0, y: 150, z: 300 }, 0);
+  const rng = () => 0.5;
+  const next = generateNextRing(prev, rng);
+  const delta = { x: next.center.x - prev.center.x, y: 0, z: next.center.z - prev.center.z };
+  const prevForward = { x: Math.sin(prev.heading), y: 0, z: Math.cos(prev.heading) };
+  const dot = delta.x * prevForward.x + delta.z * prevForward.z;
+  assert.ok(dot > 0, `next ring should be ahead of prev, dot=${dot}`);
+});
+
+test('checkRingPass is true for a plane crossing the center', () => {
+  const ring = createRing(1, { x: 0, y: 150, z: 300 }, 0);
+  // plane flying along +z (heading 0), crossing the ring plane at z=300
+  const prevPos = { x: 0, y: 150, z: 295 };
+  const currPos = { x: 0, y: 150, z: 305 };
+  assert.strictEqual(checkRingPass(prevPos, currPos, ring), true);
+});
+
+test('checkRingPass is false for a plane crossing off-center', () => {
+  const ring = createRing(1, { x: 0, y: 150, z: 300 }, 0);
+  // plane crossing the ring plane but far off-center (100m to the side)
+  const prevPos = { x: 100, y: 150, z: 295 };
+  const currPos = { x: 100, y: 150, z: 305 };
+  assert.strictEqual(checkRingPass(prevPos, currPos, ring), false);
+});
+
+test('checkRingPass is false for a plane that never crosses', () => {
+  const ring = createRing(1, { x: 0, y: 150, z: 300 }, 0);
+  const prevPos = { x: 0, y: 150, z: 100 };
+  const currPos = { x: 0, y: 150, z: 200 };
+  assert.strictEqual(checkRingPass(prevPos, currPos, ring), false);
+});
+
+test('ringScore increases with streak', () => {
+  assert.strictEqual(ringScore(0), BASE_POINTS);
+  assert.strictEqual(ringScore(1), BASE_POINTS + STREAK_BONUS);
+  assert.strictEqual(ringScore(3), BASE_POINTS + 3 * STREAK_BONUS);
+  assert.ok(ringScore(5) > ringScore(0));
+});
+
+test('createRingSet starts with one ring', () => {
+  const set = createRingSet();
+  assert.strictEqual(set.rings.length, 1);
+  assert.ok(set.rings[0].center);
+});
+
+test('advanceRing replaces the passed ring with a fresh one ahead', () => {
+  const set = createRingSet();
+  const firstId = set.rings[0].id;
+  advanceRing(set, () => 0.5);
+  assert.strictEqual(set.rings.length, 1);
+  assert.notStrictEqual(set.rings[0].id, firstId);
+  // new ring should be ahead of the old position
+  assert.ok(set.rings[0].center.z > 300, `new ring should be ahead, got z=${set.rings[0].center.z}`);
+});
