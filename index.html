@@ -9,16 +9,28 @@
     #c { display: block; width: 100vw; height: 100vh; }
     #hud { position: fixed; top: 12px; left: 12px; color: #fff; font-family: system-ui, sans-serif; font-size: 14px; line-height: 1.5; text-shadow: 0 1px 3px rgba(0,0,0,0.6); user-select: none; pointer-events: none; }
     #hud .big { font-size: 28px; font-weight: 700; }
+    #hud-arrow-wrap { margin-top: 8px; }
+    #hud-arrow { font-size: 40px; display: inline-block; color: #ffd700; text-shadow: 0 0 8px rgba(255,215,0,0.7); transition: transform 0.08s linear; }
+    #hud-crash { margin-top: 8px; color: #ff6b6b; font-weight: 700; font-size: 18px; display: none; }
   </style>
 </head>
 <body>
   <canvas id="c"></canvas>
-  <div id="hud"></div>
+  <div id="hud">
+    <div class="big" id="hud-score">0</div>
+    <div id="hud-rings">Rings: 0</div>
+    <div id="hud-streak">Streak: 0</div>
+    <div id="hud-alt">Altitude: 150m</div>
+    <div id="hud-speed">Speed: 60 m/s</div>
+    <div id="hud-arrow-wrap"><div id="hud-arrow">▲</div></div>
+    <div id="hud-crash"></div>
+  </div>
   <script src="vendor/three.min.js"></script>
   <script src="src/logic/physics.js"></script>
   <script src="src/logic/terrain.js"></script>
   <script src="src/logic/rings.js"></script>
   <script src="src/logic/input.js"></script>
+  <script src="src/hud.js"></script>
   <script src="src/game.js"></script>
   <script src="src/main.js" defer></script>
 </body>

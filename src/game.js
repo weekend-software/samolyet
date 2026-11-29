@@ -13,6 +13,7 @@
     altitude: 150,
     speed: 60,
     nextRing: null,
+    arrowAngle: 0,
     crashed: false
   };
 
@@ -212,6 +213,13 @@
       Rings.advanceRing(ringSet, Math.random);
     }
 
+    if (plane.pos.y <= 2 && !state.crashed) {
+      state.crashed = true;
+      state.streak = 0;
+      plane.pos.y = 150;
+      setTimeout(function () { state.crashed = false; }, 1500);
+    }
+
     updateTerrain(plane);
     updateClouds(plane);
     updateRings(ringSet);
@@ -225,6 +233,15 @@
     state.altitude = plane.pos.y;
     state.speed = plane.speed;
     state.nextRing = ringSet.rings[0] || null;
+    if (state.nextRing) {
+      var dx = state.nextRing.center.x - plane.pos.x;
+      var dz = state.nextRing.center.z - plane.pos.z;
+      state.arrowAngle = (Math.atan2(dx, dz) - plane.heading) * 180 / Math.PI;
+    } else {
+      state.arrowAngle = 0;
+    }
+
+    if (window.__hud && window.__hud.update) window.__hud.update(state);
 
     renderer.render(scene, camera);
     requestAnimationFrame(loop);
@@ -232,6 +249,7 @@
 
   window.__game = {
     state: state,
+    setKey: function (code, down) { Input.setKey(inputState, code, down); },
     start: function () {
       var canvas = document.getElementById('c');
       initScene(canvas);
