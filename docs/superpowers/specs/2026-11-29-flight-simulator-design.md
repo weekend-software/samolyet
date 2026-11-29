@@ -38,7 +38,7 @@ A casual HTML5 3D arcade flight simulator. You pilot a low-poly plane over an en
 
 ## Decisions
 
-- **Controls:** W/S = pitch up/down, A/D = roll/turn (slow, smooth). Constant cruise speed (60 m/s).
+- **Controls:** W = nose down, S = nose up, A = seek left, D = seek right (slow, smooth turns). Constant cruise speed (60 m/s).
 - **Physics:** approach-to-target for pitch/roll (rate 3.0/s); yaw rate = roll × 0.55 rad/s; vertical speed = pitch × speed × 0.5; clamp altitude ≥ 1m.
 - **Terrain:** 120m square fields, 16×16 per chunk, 3×3 chunk grid around the plane, recycled as the plane moves. Colors from a fixed palette via a deterministic hash of (ix, iz).
 - **Rings:** torus (radius 18m, thickness 1.5m), bright yellow, oriented to ring heading. Route generated ahead of the plane (~300m, altitude 80–220m, lateral offset ±120m, gentle heading change). Passing through scores `100 + 25 × streak`.
