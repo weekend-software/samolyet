@@ -14,8 +14,10 @@ Then open http://localhost:8080
 
 ## Controls
 
-- **W / S** — pitch up / down
-- **A / D** — roll / turn (slow, deliberate)
+- **W** — nose down
+- **S** — nose up
+- **A** — seek left
+- **D** — seek right
 - **Arrow keys / Space** — prevented from scrolling the page
 
 ## How it scores

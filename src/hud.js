@@ -17,7 +17,7 @@
     var arrow = el('hud-arrow');
     if (arrow) {
       var angle = state.arrowAngle || 0;
-      arrow.style.transform = 'rotate(' + angle + 'deg)';
+      arrow.style.transform = 'rotate(' + (-angle) + 'deg)';
     }
     var crash = el('hud-crash');
     if (crash) {

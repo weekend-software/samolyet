@@ -10,28 +10,28 @@ test('createInputState returns a state with all fields', () => {
   assert.strictEqual(s.roll, 0);
 });
 
-test('setKey KeyW true → pitch 1', () => {
+test('setKey KeyW true → pitch -1 (nose down)', () => {
   const s = createInputState();
   setKey(s, 'KeyW', true);
-  assert.strictEqual(getControls(s).pitch, 1);
-});
-
-test('setKey KeyS true → pitch -1', () => {
-  const s = createInputState();
-  setKey(s, 'KeyS', true);
   assert.strictEqual(getControls(s).pitch, -1);
 });
 
-test('setKey KeyA true → roll -1', () => {
+test('setKey KeyS true → pitch +1 (nose up)', () => {
   const s = createInputState();
-  setKey(s, 'KeyA', true);
-  assert.strictEqual(getControls(s).roll, -1);
+  setKey(s, 'KeyS', true);
+  assert.strictEqual(getControls(s).pitch, 1);
 });
 
-test('setKey KeyD true → roll +1', () => {
+test('setKey KeyA true → roll +1 (seek left)', () => {
+  const s = createInputState();
+  setKey(s, 'KeyA', true);
+  assert.strictEqual(getControls(s).roll, 1);
+});
+
+test('setKey KeyD true → roll -1 (seek right)', () => {
   const s = createInputState();
   setKey(s, 'KeyD', true);
-  assert.strictEqual(getControls(s).roll, 1);
+  assert.strictEqual(getControls(s).roll, -1);
 });
 
 test('W and S cancel out', () => {

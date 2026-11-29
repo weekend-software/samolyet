@@ -6,8 +6,8 @@
 
   function recompute(state) {
     const k = state.keys;
-    state.pitch = (k.KeyW ? 1 : 0) + (k.KeyS ? -1 : 0);
-    state.roll = (k.KeyD ? 1 : 0) + (k.KeyA ? -1 : 0);
+    state.pitch = (k.KeyS ? 1 : 0) + (k.KeyW ? -1 : 0);
+    state.roll = (k.KeyA ? 1 : 0) + (k.KeyD ? -1 : 0);
   }
 
   function setKey(state, code, down) {
