@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 require('../src/logic/rings.js');
-const { RING_RADIUS, BASE_POINTS, STREAK_BONUS, createRing, generateNextRing, checkRingPass, ringScore, createRingSet, advanceRing } = globalThis.Rings;
+const { RING_RADIUS, BASE_POINTS, STREAK_BONUS, createRing, generateNextRing, checkRingPass, ringScore, createRingSet, advanceRing, bearingTo } = globalThis.Rings;
 
 test('createRing returns a ring with all fields', () => {
   const r = createRing(1, { x: 0, y: 150, z: 300 }, 0);
@@ -66,4 +66,36 @@ test('advanceRing replaces the passed ring with a fresh one ahead', () => {
   assert.notStrictEqual(set.rings[0].id, firstId);
   // new ring should be ahead of the old position
   assert.ok(set.rings[0].center.z > 300, `new ring should be ahead, got z=${set.rings[0].center.z}`);
+});
+
+test('bearingTo returns 0 for a ring straight ahead', () => {
+  const ring = createRing(1, { x: 0, y: 150, z: 300 }, 0);
+  const pos = { x: 0, y: 150, z: 0 };
+  assert.strictEqual(bearingTo(ring, pos, 0), 0);
+});
+
+test('bearingTo returns positive for a ring to the right', () => {
+  const ring = createRing(1, { x: 50, y: 150, z: 300 }, 0);
+  const pos = { x: 0, y: 150, z: 0 };
+  assert.ok(bearingTo(ring, pos, 0) > 0);
+});
+
+test('bearingTo returns negative for a ring to the left', () => {
+  const ring = createRing(1, { x: -50, y: 150, z: 300 }, 0);
+  const pos = { x: 0, y: 150, z: 0 };
+  assert.ok(bearingTo(ring, pos, 0) < 0);
+});
+
+test('bearingTo accounts for heading', () => {
+  const ring = createRing(1, { x: 50, y: 150, z: 300 }, 0);
+  const pos = { x: 0, y: 150, z: 0 };
+  const b = bearingTo(ring, pos, 0.5);
+  assert.ok(b < 0, `expected negative bearing, got ${b}`);
+});
+
+test('checkRingPass is false for a plane crossing exactly at the radius edge', () => {
+  const ring = createRing(1, { x: 0, y: 150, z: 300 }, 0);
+  const prevPos = { x: RING_RADIUS, y: 150, z: 295 };
+  const currPos = { x: RING_RADIUS, y: 150, z: 305 };
+  assert.strictEqual(checkRingPass(prevPos, currPos, ring), false);
 });

@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 require('../src/logic/input.js');
-const { createInputState, setKey, getControls } = globalThis.Input;
+const { createInputState, setKey, getControls, clearKeys } = globalThis.Input;
 
 test('createInputState returns a state with all fields', () => {
   const s = createInputState();
@@ -60,4 +60,13 @@ test('releasing a key removes its effect', () => {
   setKey(s, 'KeyW', true);
   setKey(s, 'KeyW', false);
   assert.strictEqual(getControls(s).pitch, 0);
+});
+
+test('clearKeys clears all held keys', () => {
+  const s = createInputState();
+  setKey(s, 'KeyW', true);
+  setKey(s, 'KeyA', true);
+  clearKeys(s);
+  assert.strictEqual(getControls(s).pitch, 0);
+  assert.strictEqual(getControls(s).roll, 0);
 });

@@ -28,6 +28,13 @@
     return (pos.x - ring.center.x) * n.x + (pos.z - ring.center.z) * n.z;
   }
 
+  function bearingTo(ring, pos, heading) {
+    const dx = ring.center.x - pos.x;
+    const dz = ring.center.z - pos.z;
+    const ringBearing = Math.atan2(dx, dz);
+    return (ringBearing - heading) * 180 / Math.PI;
+  }
+
   function generateNextRing(prev, rng) {
     rng = rng || Math.random;
     const newHeading = prev.heading + (rng() - 0.5) * 0.6;
@@ -47,10 +54,6 @@
     const prevD = signedDist(prevPos, ring);
     const currD = signedDist(currPos, ring);
     // crossing when the sign of signed distance flips
-    if (prevD === 0 || currD === 0) {
-      // treat exact zero as a crossing attempt
-      if (prevD === 0 && currD === 0) return false;
-    }
     if ((prevD > 0 && currD <= 0) || (prevD < 0 && currD >= 0)) {
       // crossing point = lerp along segment
       const t = prevD / (prevD - currD);
@@ -63,7 +66,7 @@
       const dy = cross.y - ring.center.y;
       const dz = cross.z - ring.center.z;
       const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-      return dist <= ring.radius;
+      return dist < ring.radius;
     }
     return false;
   }
@@ -95,6 +98,7 @@
     checkRingPass: checkRingPass,
     ringScore: ringScore,
     createRingSet: createRingSet,
-    advanceRing: advanceRing
+    advanceRing: advanceRing,
+    bearingTo: bearingTo
   };
 })();

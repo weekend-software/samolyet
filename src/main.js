@@ -11,3 +11,7 @@ window.addEventListener('keydown', function (e) {
 window.addEventListener('keyup', function (e) {
   if (window.__game && window.__game.setKey) window.__game.setKey(e.code, false);
 });
+
+window.addEventListener('blur', function () {
+  if (window.__game && window.__game.clearKeys) window.__game.clearKeys();
+});

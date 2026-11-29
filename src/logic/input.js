@@ -15,6 +15,11 @@
     recompute(state);
   }
 
+  function clearKeys(state) {
+    state.keys = {};
+    recompute(state);
+  }
+
   function getControls(state) {
     return { pitch: state.pitch, roll: state.roll };
   }
@@ -22,6 +27,7 @@
   globalThis.Input = {
     createInputState: createInputState,
     setKey: setKey,
-    getControls: getControls
+    getControls: getControls,
+    clearKeys: clearKeys
   };
 })();

@@ -217,6 +217,9 @@
       state.crashed = true;
       state.streak = 0;
       plane.pos.y = 150;
+      plane.pitch = 0;
+      plane.roll = 0;
+      Input.clearKeys(inputState);
       setTimeout(function () { state.crashed = false; }, 1500);
     }
 
@@ -234,9 +237,7 @@
     state.speed = plane.speed;
     state.nextRing = ringSet.rings[0] || null;
     if (state.nextRing) {
-      var dx = state.nextRing.center.x - plane.pos.x;
-      var dz = state.nextRing.center.z - plane.pos.z;
-      state.arrowAngle = (Math.atan2(dx, dz) - plane.heading) * 180 / Math.PI;
+      state.arrowAngle = Rings.bearingTo(state.nextRing, plane.pos, plane.heading);
     } else {
       state.arrowAngle = 0;
     }
@@ -250,7 +251,10 @@
   window.__game = {
     state: state,
     setKey: function (code, down) { Input.setKey(inputState, code, down); },
+    clearKeys: function () { Input.clearKeys(inputState); },
     start: function () {
+      if (window.__game._started) return;
+      window.__game._started = true;
       var canvas = document.getElementById('c');
       initScene(canvas);
       plane = Physics.createPlane();
