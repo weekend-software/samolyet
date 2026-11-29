@@ -8,6 +8,7 @@ test('createInputState returns a state with all fields', () => {
   assert.ok(s.keys && typeof s.keys === 'object');
   assert.strictEqual(s.pitch, 0);
   assert.strictEqual(s.roll, 0);
+  assert.strictEqual(s.speed, 0);
 });
 
 test('setKey KeyW true → pitch -1 (nose down)', () => {
@@ -69,4 +70,28 @@ test('clearKeys clears all held keys', () => {
   clearKeys(s);
   assert.strictEqual(getControls(s).pitch, 0);
   assert.strictEqual(getControls(s).roll, 0);
+});
+
+test('setKey KeyC true → speed +1', () => {
+  const s = createInputState();
+  setKey(s, 'KeyC', true);
+  assert.strictEqual(getControls(s).speed, 1);
+});
+
+test('setKey KeyZ true → speed -1', () => {
+  const s = createInputState();
+  setKey(s, 'KeyZ', true);
+  assert.strictEqual(getControls(s).speed, -1);
+});
+
+test('KeyC and KeyZ cancel out', () => {
+  const s = createInputState();
+  setKey(s, 'KeyC', true);
+  setKey(s, 'KeyZ', true);
+  assert.strictEqual(getControls(s).speed, 0);
+});
+
+test('getControls includes speed field', () => {
+  const s = createInputState();
+  assert.ok('speed' in getControls(s));
 });

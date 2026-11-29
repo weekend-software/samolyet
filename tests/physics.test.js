@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 require('../src/logic/physics.js');
-const { createPlane, updatePlane, CRUISE_SPEED, MIN_ALTITUDE, PITCH_TARGET, ROLL_TARGET } = globalThis.Physics;
+const { createPlane, updatePlane, CRUISE_SPEED, MIN_ALTITUDE, PITCH_TARGET, ROLL_TARGET, MIN_SPEED, MAX_SPEED } = globalThis.Physics;
 
 test('createPlane returns a state with all fields', () => {
   const s = createPlane();
@@ -39,10 +39,31 @@ test('updatePlane clamps pos.y at MIN_ALTITUDE', () => {
   assert.ok(s.pos.y >= MIN_ALTITUDE, `altitude should not go below MIN_ALTITUDE, got ${s.pos.y}`);
 });
 
-test('state.speed stays CRUISE_SPEED', () => {
-  const s = createPlane();
-  updatePlane(s, { pitch: 1, roll: 1 }, 0.1);
-  assert.strictEqual(s.speed, CRUISE_SPEED);
+test('state.speed approaches CRUISE_SPEED when no speed control', () => {
+  const s = createPlane({ speed: 90 });
+  updatePlane(s, { pitch: 0, roll: 0, speed: 0 }, 0.1);
+  assert.ok(s.speed < 90, `speed should decrease toward cruise, got ${s.speed}`);
+  assert.ok(s.speed > 60, `speed should not overshoot below cruise, got ${s.speed}`);
+});
+
+test('speed increases toward MAX_SPEED when speed control is +1', () => {
+  const s = createPlane({ speed: 60 });
+  updatePlane(s, { pitch: 0, roll: 0, speed: 1 }, 0.1);
+  assert.ok(s.speed > 60, `speed should increase toward max, got ${s.speed}`);
+});
+
+test('speed decreases toward MIN_SPEED when speed control is -1', () => {
+  const s = createPlane({ speed: 60 });
+  updatePlane(s, { pitch: 0, roll: 0, speed: -1 }, 0.1);
+  assert.ok(s.speed < 60, `speed should decrease toward min, got ${s.speed}`);
+});
+
+test('speed never exceeds MAX_SPEED or drops below MIN_SPEED', () => {
+  const s = createPlane({ speed: 60 });
+  for (let i = 0; i < 100; i++) updatePlane(s, { pitch: 0, roll: 0, speed: 1 }, 0.1);
+  assert.ok(s.speed <= MAX_SPEED, `speed should not exceed max, got ${s.speed}`);
+  for (let i = 0; i < 100; i++) updatePlane(s, { pitch: 0, roll: 0, speed: -1 }, 0.1);
+  assert.ok(s.speed >= MIN_SPEED, `speed should not drop below min, got ${s.speed}`);
 });
 
 test('pitch approaches its target smoothly (never exceeds, monotonic)', () => {

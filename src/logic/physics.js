@@ -1,6 +1,10 @@
 // Pure plane physics — no Three.js dependency.
 (function () {
   const CRUISE_SPEED = 60;
+  const MIN_SPEED = 30;
+  const MAX_SPEED = 90;
+  const SPEED_APPROACH = 3.0;
+  const SPEED_FALLBACK = 0.5;
   const PITCH_TARGET = 0.45;
   const ROLL_TARGET = 0.55;
   const TURN_RATE = 0.55;
@@ -26,18 +30,23 @@
   }
 
   function updatePlane(state, controls, dt) {
-    controls = controls || { pitch: 0, roll: 0 };
+    controls = controls || { pitch: 0, roll: 0, speed: 0 };
     const pitchTarget = (controls.pitch || 0) * PITCH_TARGET;
     const rollTarget = (controls.roll || 0) * ROLL_TARGET;
     const rate = APPROACH * dt;
     state.pitch = approach(state.pitch, pitchTarget, rate);
     state.roll = approach(state.roll, rollTarget, rate);
     state.heading += state.roll * TURN_RATE * dt;
+    // speed control: C increases toward MAX, Z decreases toward MIN, neither falls back to CRUISE
+    var speedTarget = CRUISE_SPEED;
+    var speedRate = SPEED_FALLBACK;
+    if (controls.speed > 0) { speedTarget = MAX_SPEED; speedRate = SPEED_APPROACH; }
+    else if (controls.speed < 0) { speedTarget = MIN_SPEED; speedRate = SPEED_APPROACH; }
+    state.speed = approach(state.speed, speedTarget, speedRate * dt);
     state.pos.y += state.pitch * state.speed * 0.5 * dt;
     if (state.pos.y < MIN_ALTITUDE) state.pos.y = MIN_ALTITUDE;
     state.pos.x += Math.sin(state.heading) * state.speed * dt;
     state.pos.z += Math.cos(state.heading) * state.speed * dt;
-    state.speed = CRUISE_SPEED;
     return state;
   }
 
@@ -45,6 +54,8 @@
     createPlane: createPlane,
     updatePlane: updatePlane,
     CRUISE_SPEED: CRUISE_SPEED,
+    MIN_SPEED: MIN_SPEED,
+    MAX_SPEED: MAX_SPEED,
     PITCH_TARGET: PITCH_TARGET,
     ROLL_TARGET: ROLL_TARGET,
     TURN_RATE: TURN_RATE,
