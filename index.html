@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Flight Simulator</title>
+  <style>
+    html, body { margin: 0; padding: 0; overflow: hidden; height: 100%; background: #0b1220; }
+    #c { display: block; width: 100vw; height: 100vh; }
+    #hud { position: fixed; top: 12px; left: 12px; color: #fff; font-family: system-ui, sans-serif; font-size: 14px; line-height: 1.5; text-shadow: 0 1px 3px rgba(0,0,0,0.6); user-select: none; pointer-events: none; }
+    #hud .big { font-size: 28px; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <div id="hud"></div>
+  <script src="vendor/three.min.js"></script>
+  <script src="src/game.js"></script>
+  <script src="src/main.js" defer></script>
+</body>
+</html>
