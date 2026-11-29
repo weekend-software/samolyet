@@ -18,6 +18,8 @@ Then open http://localhost:8080
 - **S** — nose up
 - **A** — seek left
 - **D** — seek right
+- **Z** — decrease speed (min 30 m/s)
+- **C** — increase speed (max 90 m/s); falls back to 60 m/s when not pressed
 - **Arrow keys / Space** — prevented from scrolling the page
 
 ## How it scores

@@ -5,6 +5,9 @@
   var terrainChunks = {};
   var clouds = [];
   var ringMeshes = {};
+  var guideRingMeshes = [];
+  var guideRingId = -1;
+  var particles = null;
   var lastTime = 0;
   var state = {
     score: 0,
@@ -115,6 +118,106 @@
     return mesh;
   }
 
+  function initParticles() {
+    var maxParticles = 150;
+    var positions = new Float32Array(maxParticles * 3);
+    var colors = new Float32Array(maxParticles * 3);
+    var geom = new THREE.BufferGeometry();
+    geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geom.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    var mat = new THREE.PointsMaterial({ size: 1.4, vertexColors: true, transparent: true, opacity: 0.85, depthWrite: false, sizeAttenuation: true });
+    var points = new THREE.Points(geom, mat);
+    points.frustumCulled = false;
+    scene.add(points);
+    particles = {
+      points: points,
+      positions: positions,
+      colors: colors,
+      particles: [],
+      maxParticles: maxParticles
+    };
+  }
+
+  function spawnParticles(intensity, planeState) {
+    var count = Math.round(intensity * 4);
+    var tailX = planeState.pos.x - Math.sin(planeState.heading) * 5;
+    var tailZ = planeState.pos.z - Math.cos(planeState.heading) * 5;
+    for (var i = 0; i < count; i++) {
+      if (particles.particles.length >= particles.maxParticles) break;
+      particles.particles.push({
+        x: tailX + (Math.random() - 0.5) * 1.6,
+        y: planeState.pos.y + (Math.random() - 0.5) * 1.6,
+        z: tailZ + (Math.random() - 0.5) * 1.6,
+        vx: (Math.random() - 0.5) * 2.5,
+        vy: (Math.random() - 0.5) * 2.5,
+        vz: (Math.random() - 0.5) * 2.5,
+        life: 0,
+        maxLife: 0.8 + Math.random() * 0.6
+      });
+    }
+  }
+
+  function updateParticles(dt) {
+    var i, p;
+    for (i = particles.particles.length - 1; i >= 0; i--) {
+      p = particles.particles[i];
+      p.life += dt;
+      if (p.life >= p.maxLife) {
+        particles.particles.splice(i, 1);
+        continue;
+      }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
+    }
+    var n = particles.particles.length;
+    for (i = 0; i < n; i++) {
+      p = particles.particles[i];
+      particles.positions[i * 3] = p.x;
+      particles.positions[i * 3 + 1] = p.y;
+      particles.positions[i * 3 + 2] = p.z;
+      var t = p.life / p.maxLife;
+      particles.colors[i * 3] = 1.0;
+      particles.colors[i * 3 + 1] = 0.75 + 0.25 * (1 - t);
+      particles.colors[i * 3 + 2] = 0.35;
+    }
+    particles.points.geometry.attributes.position.needsUpdate = true;
+    particles.points.geometry.attributes.color.needsUpdate = true;
+    particles.points.geometry.setDrawRange(0, n);
+  }
+
+  function buildRouteGuideRings(mainRing) {
+    var forward = { x: Math.sin(mainRing.heading), z: Math.cos(mainRing.heading) };
+    var meshes = [];
+    for (var i = 1; i <= 2; i++) {
+      var dist = i * 30;
+      var radius = mainRing.radius * Math.pow(0.95, i);
+      var opacity = 1 - 0.25 * i;
+      var mat = new THREE.MeshLambertMaterial({ color: 0xffd700, transparent: true, opacity: opacity, depthWrite: false });
+      var mesh = new THREE.Mesh(new THREE.TorusGeometry(radius, Rings.RING_THICKNESS, 8, 24), mat);
+      mesh.position.set(mainRing.center.x + forward.x * dist, mainRing.center.y, mainRing.center.z + forward.z * dist);
+      mesh.rotation.y = mainRing.heading;
+      meshes.push(mesh);
+    }
+    return meshes;
+  }
+
+  function updateRouteGuideRings(ringSetState) {
+    var ring = ringSetState.rings[0];
+    if (!ring) {
+      for (var i = 0; i < guideRingMeshes.length; i++) scene.remove(guideRingMeshes[i]);
+      guideRingMeshes = [];
+      guideRingId = -1;
+      return;
+    }
+    if (ring.id !== guideRingId) {
+      for (var j = 0; j < guideRingMeshes.length; j++) scene.remove(guideRingMeshes[j]);
+      guideRingMeshes = buildRouteGuideRings(ring);
+      for (var k = 0; k < guideRingMeshes.length; k++) scene.add(guideRingMeshes[k]);
+      guideRingId = ring.id;
+    }
+  }
+
   function updateTerrain(planeState) {
     var chunks = Terrain.visibleChunks(planeState.pos);
     var needed = new Set();
@@ -223,9 +326,15 @@
       setTimeout(function () { state.crashed = false; }, 1500);
     }
 
+    var intensity = (plane.speed - Physics.MIN_SPEED) / (Physics.MAX_SPEED - Physics.MIN_SPEED);
+    intensity = Math.max(0, Math.min(1, intensity));
+    spawnParticles(intensity, plane);
+    updateParticles(dt);
+
     updateTerrain(plane);
     updateClouds(plane);
     updateRings(ringSet);
+    updateRouteGuideRings(ringSet);
     updateCamera(plane);
 
     planeMesh.position.set(plane.pos.x, plane.pos.y, plane.pos.z);
@@ -262,6 +371,7 @@
       ringSet = Rings.createRingSet();
       planeMesh = buildPlane();
       scene.add(planeMesh);
+      initParticles();
       lastTime = 0;
       requestAnimationFrame(loop);
     }
