@@ -1,6 +1,6 @@
-// Entry point — starts the game and wires keyboard input.
+// Entry point — wires keyboard input and boots the start-screen world.
 window.addEventListener('load', function () {
-  if (window.__game && window.__game.start) window.__game.start();
+  if (window.__game && window.__game.initMenu) window.__game.initMenu();
 });
 
 window.addEventListener('keydown', function (e) {

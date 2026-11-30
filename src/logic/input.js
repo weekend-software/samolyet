@@ -8,7 +8,7 @@
     const k = state.keys;
     state.pitch = (k.KeyS ? 1 : 0) + (k.KeyW ? -1 : 0);
     state.roll = (k.KeyA ? 1 : 0) + (k.KeyD ? -1 : 0);
-    state.speed = (k.KeyC ? 1 : 0) + (k.KeyZ ? -1 : 0);
+    state.speed = (k.KeyI ? 1 : 0) + (k.KeyK ? -1 : 0);
   }
 
   function setKey(state, code, down) {

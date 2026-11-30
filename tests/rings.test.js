@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 require('../src/logic/rings.js');
-const { RING_RADIUS, BASE_POINTS, STREAK_BONUS, createRing, generateNextRing, checkRingPass, ringScore, createRingSet, advanceRing, bearingTo } = globalThis.Rings;
+const { RING_RADIUS, BASE_POINTS, STREAK_BONUS, createRing, generateNextRing, checkRingPass, ringScore, createRingSet, advanceRing, bearingTo, autoTurnRoll } = globalThis.Rings;
 
 test('createRing returns a ring with all fields', () => {
   const r = createRing(1, { x: 0, y: 150, z: 300 }, 0);
@@ -98,4 +98,84 @@ test('checkRingPass is false for a plane crossing exactly at the radius edge', (
   const prevPos = { x: RING_RADIUS, y: 150, z: 295 };
   const currPos = { x: RING_RADIUS, y: 150, z: 305 };
   assert.strictEqual(checkRingPass(prevPos, currPos, ring), false);
+});
+
+test('generateNextRing spawns the next ring farther away', () => {
+  const prev = createRing(1, { x: 0, y: 150, z: 300 }, 0);
+  for (const r of [0, 0.25, 0.5, 0.75, 1]) {
+    const next = generateNextRing(prev, () => r);
+    const dx = next.center.x - prev.center.x;
+    const dz = next.center.z - prev.center.z;
+    const dist = Math.sqrt(dx * dx + dz * dz);
+    assert.ok(dist >= 400, `distance should be >= 400, got ${dist}`);
+  }
+});
+
+test('autoTurnRoll returns 0 when the ring is within range', () => {
+  const ring = createRing(1, { x: 0, y: 150, z: 200 }, 0);
+  const pos = { x: 0, y: 150, z: 0 };
+  assert.strictEqual(autoTurnRoll(ring, pos, 0), 0);
+});
+
+test('autoTurnRoll returns 0 for a null ring', () => {
+  assert.strictEqual(autoTurnRoll(null, { x: 0, y: 150, z: 0 }, 0), 0);
+});
+
+test('autoTurnRoll steers toward a ring far ahead', () => {
+  const ring = createRing(1, { x: 0, y: 150, z: 800 }, 0);
+  const pos = { x: 0, y: 150, z: 0 };
+  const roll = autoTurnRoll(ring, pos, 0);
+  assert.strictEqual(roll, 0, `ring straight ahead should give ~0 roll, got ${roll}`);
+});
+
+test('autoTurnRoll turns toward a far ring off to the side', () => {
+  // world +x appears on screen left (camera looks along +z), so a ring at
+  // world +x is to the plane's left and should give a positive roll (seek left)
+  const ring = createRing(1, { x: 300, y: 150, z: 600 }, 0);
+  const pos = { x: 0, y: 150, z: 0 };
+  const roll = autoTurnRoll(ring, pos, 0);
+  assert.ok(roll > 0, `ring to the left should give positive roll (seek left), got ${roll}`);
+  const rightRing = createRing(1, { x: -300, y: 150, z: 600 }, 0);
+  const rightRoll = autoTurnRoll(rightRing, pos, 0);
+  assert.ok(rightRoll < 0, `ring to the right should give negative roll (seek right), got ${rightRoll}`);
+});
+
+test('autoTurnRoll rate increases with distance', () => {
+  const pos = { x: 0, y: 150, z: 0 };
+  const near = createRing(1, { x: 0, y: 150, z: 400 }, 0);
+  const far = createRing(1, { x: 0, y: 150, z: 700 }, 0);
+  // both straight ahead -> roll ~0; instead use lateral offset so bearing is the same
+  const nearSide = createRing(1, { x: 200, y: 150, z: 400 }, 0);
+  const farSide = createRing(1, { x: 200, y: 150, z: 700 }, 0);
+  const nearRoll = Math.abs(autoTurnRoll(nearSide, pos, 0));
+  const farRoll = Math.abs(autoTurnRoll(farSide, pos, 0));
+  assert.ok(farRoll > nearRoll, `far ring should give a stronger turn rate (${farRoll} vs ${nearRoll})`);
+});
+
+test('autoTurnRoll clamps to [-1, 1]', () => {
+  const ring = createRing(1, { x: 1000, y: 150, z: 100 }, 0);
+  const pos = { x: 0, y: 150, z: 0 };
+  const roll = autoTurnRoll(ring, pos, 0);
+  assert.ok(Math.abs(roll) <= 1, `roll should be clamped, got ${roll}`);
+});
+
+test('autoTurnRoll returns 0 when the player is manually steering', () => {
+  const ring = createRing(1, { x: 300, y: 150, z: 600 }, 0);
+  const pos = { x: 0, y: 150, z: 0 };
+  assert.strictEqual(autoTurnRoll(ring, pos, 0, true), 0, 'manual steering must not be overridden');
+});
+
+test('autoTurnRoll returns 0 when the ring is just a few degrees away', () => {
+  // ring straight ahead-ish (~2 degrees bearing), far enough to trigger the auto-turn
+  const dist = 600;
+  const bearingRad = 2 * Math.PI / 180;
+  const ring = createRing(1, { x: Math.sin(bearingRad) * dist, y: 150, z: Math.cos(bearingRad) * dist }, 0);
+  const pos = { x: 0, y: 150, z: 0 };
+  assert.strictEqual(autoTurnRoll(ring, pos, 0), 0, 'plane nearly aligned should tune to normal');
+});
+
+test('autoTurnRoll is non-zero when the ring is far and off to the side', () => {
+  const ring = createRing(1, { x: 300, y: 150, z: 600 }, 0);
+  const pos = { x: 0, y: 150, z: 0 };
+  assert.notStrictEqual(autoTurnRoll(ring, pos, 0), 0);
 });

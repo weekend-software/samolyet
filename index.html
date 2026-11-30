@@ -3,40 +3,200 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Flight Simulator</title>
+  <title>SAMOLYET</title>
   <style>
     html, body { margin: 0; padding: 0; overflow: hidden; height: 100%; background: #0b1220; }
     #c { display: block; width: 100vw; height: 100vh; }
-    #hud { position: fixed; top: 12px; left: 12px; color: #fff; font-family: system-ui, sans-serif; font-size: 14px; line-height: 1.5; text-shadow: 0 1px 3px rgba(0,0,0,0.6); user-select: none; pointer-events: none; }
-    #hud .big { font-size: 28px; font-weight: 700; }
-    #hud-arrow-wrap { margin-top: 8px; }
-    #hud-arrow { display: flex; flex-direction: column; align-items: center; transition: transform 0.08s linear; }
-    #hud-arrow .arrow-head { font-size: 36px; color: #ffd700; text-shadow: 0 0 8px rgba(255,215,0,0.7); line-height: 1; }
-    #hud-arrow .arrow-tail { width: 4px; height: 28px; background: linear-gradient(to bottom, #ffd700, rgba(255,215,0,0)); margin-top: 2px; }
-    #hud-crash { margin-top: 8px; color: #ff6b6b; font-weight: 700; font-size: 18px; display: none; }
+    #hud { position: fixed; inset: 0; color: #fff; font-family: system-ui, sans-serif; user-select: none; pointer-events: none; }
+    .hud-label { font-size: 10px; letter-spacing: 2px; opacity: 0.75; text-transform: uppercase; }
+
+    /* GPS device (score / rings / streak) */
+    #gps-device { position: absolute; top: 14px; left: 14px; background: linear-gradient(160deg, #2a3245, #161c28); border: 2px solid #3a4358; border-radius: 14px; padding: 10px 12px 12px; box-shadow: 0 6px 18px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.08); min-width: 168px; }
+    #gps-device .gps-brand { display: flex; justify-content: space-between; align-items: center; font-size: 9px; letter-spacing: 2px; color: #8fa0bd; margin-bottom: 6px; }
+    #gps-device .gps-brand .gps-dot { width: 7px; height: 7px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 6px #4ade80; animation: gps-blink 1.6s infinite; }
+    @keyframes gps-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+    #gps-screen { background: #0c2417; border-radius: 8px; padding: 10px 12px; border: 1px solid #1d3a26; box-shadow: inset 0 2px 8px rgba(0,0,0,0.7); font-family: 'Courier New', monospace; }
+    #hud-score { font-size: 34px; font-weight: 700; color: #7dffa8; text-shadow: 0 0 10px rgba(125,255,168,0.5); line-height: 1; letter-spacing: 1px; }
+    .gps-row { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; font-size: 12px; color: #4fd67f; }
+    .gps-row span { white-space: nowrap; }
+
+    /* Altimeter */
+    #altimeter { position: absolute; left: 18px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; background: rgba(10,16,28,0.72); border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; padding: 10px 8px; }
+    #altimeter .alt-key { font-size: 13px; font-weight: 800; color: #ffd700; text-shadow: 0 0 6px rgba(255,215,0,0.6); }
+    #altimeter .alt-track { position: relative; width: 10px; height: 170px; margin: 8px 0; background: linear-gradient(to bottom, #3b82f6 0%, #22d3ee 60%, #4ade80 100%); border-radius: 6px; box-shadow: inset 0 0 6px rgba(0,0,0,0.6); }
+    #altimeter .alt-marker { position: absolute; left: -7px; width: 24px; height: 4px; background: #fff; border-radius: 2px; box-shadow: 0 0 8px rgba(255,255,255,0.9); transform: translateY(-2px); transition: top 0.08s linear; }
+    #hud-alt { font-family: 'Courier New', monospace; font-size: 13px; color: #e2e8f0; font-weight: 700; }
+
+    /* Compass */
+    #compass { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; background: rgba(10,16,28,0.72); border: 1px solid rgba(255,255,255,0.12); border-radius: 16px; padding: 10px 16px; }
+    #compass .compass-side { font-size: 18px; font-weight: 800; color: #ffd700; text-shadow: 0 0 8px rgba(255,215,0,0.6); }
+    #compass-dial-wrap { position: relative; width: 92px; height: 92px; border-radius: 50%; background: radial-gradient(circle at 50% 40%, #1c2740, #0b1220 75%); border: 2px solid #3a4358; box-shadow: inset 0 0 14px rgba(0,0,0,0.8), 0 4px 12px rgba(0,0,0,0.5); }
+    #compass-dial { position: absolute; inset: 0; transition: transform 0.1s linear; }
+    #compass-dial .c-n, #compass-dial .c-s, #compass-dial .c-e, #compass-dial .c-w { position: absolute; left: 50%; top: 50%; font-size: 11px; font-weight: 800; color: #cbd5e1; transform-origin: 0 0; white-space: nowrap; }
+    #compass-dial .c-n { color: #ff6b6b; transform: rotate(0deg) translate(0, -34px); }
+    #compass-dial .c-e { transform: rotate(90deg) translate(0, -34px); }
+    #compass-dial .c-s { transform: rotate(180deg) translate(0, -34px); }
+    #compass-dial .c-w { transform: rotate(270deg) translate(0, -34px); }
+    #compass-nose { position: absolute; left: 50%; top: 3px; transform: translateX(-50%); color: #e2e8f0; font-size: 12px; text-shadow: 0 0 6px rgba(255,255,255,0.7); }
+    #compass-ring { position: absolute; left: 50%; top: 50%; transform-origin: 0 0; font-size: 20px; color: #ffd700; text-shadow: 0 0 8px rgba(255,215,0,0.9); transition: transform 0.1s linear; }
+
+    /* Speedometer */
+    #speedometer { position: absolute; bottom: 18px; left: 18px; display: flex; align-items: center; gap: 12px; background: rgba(10,16,28,0.72); border: 1px solid rgba(255,255,255,0.12); border-radius: 16px; padding: 10px 16px; }
+    #speedometer .speed-side { font-size: 18px; font-weight: 800; color: #ffd700; text-shadow: 0 0 8px rgba(255,215,0,0.6); }
+    #speedometer .speed-gauge { position: relative; width: 170px; }
+    #speedometer .speed-track { position: relative; height: 12px; background: #1a2438; border-radius: 7px; overflow: hidden; box-shadow: inset 0 0 6px rgba(0,0,0,0.6); }
+    #speed-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background: linear-gradient(to right, #22d3ee, #ffd700 70%, #ff6b6b); border-radius: 7px; transition: width 0.08s linear; }
+    #hud-speed { text-align: center; margin-top: 8px; font-family: 'Courier New', monospace; font-size: 20px; font-weight: 700; color: #e2e8f0; }
+    #hud-speed small { font-size: 11px; color: #8fa0bd; }
+
+    /* FPS counter */
+    #fps { position: absolute; bottom: 14px; right: 16px; font-family: 'Courier New', monospace; font-size: 12px; color: #4ade80; background: rgba(10,16,28,0.72); border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; padding: 4px 9px; text-shadow: 0 0 6px rgba(74,222,128,0.5); }
+
+    /* Crash message */
+    #hud-crash { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); color: #ff6b6b; font-weight: 700; font-size: 20px; display: none; text-shadow: 0 2px 8px rgba(0,0,0,0.7); }
+
+    /* Start screen — hide flight devices while the menu is shown */
+    body.menu-mode #speedometer, body.menu-mode #altimeter, body.menu-mode #compass, body.menu-mode #gps-device { display: none; }
+
+    /* Start screen — live game world behind (sky, ground, distant planes) */
+    #start-screen { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 5vh 24px 4vh; background: linear-gradient(to bottom, rgba(11,18,32,0.55) 0%, rgba(11,18,32,0) 28%, rgba(11,18,32,0) 62%, rgba(11,18,32,0.55) 100%); font-family: system-ui, sans-serif; user-select: none; }
+    #start-screen .start-title { font-size: clamp(44px, 9vw, 84px); font-weight: 900; letter-spacing: 6px; margin: 0; color: #f8fafc; background: rgba(11,18,32,0.6); border: 4px solid #0b1220; border-radius: 18px; padding: 10px 34px; text-shadow: 0 0 24px rgba(34,211,238,0.55), 0 0 60px rgba(59,130,246,0.4); }
+    #start-screen .start-controls { background: rgba(10,16,28,0.72); border: 1px solid rgba(255,255,255,0.12); border-radius: 16px; padding: 22px 36px; min-width: 420px; }
+    #start-screen .start-controls-title { font-size: 12px; letter-spacing: 4px; color: #8fa0bd; margin-bottom: 14px; text-align: center; }
+    #start-screen .start-controls-inner { width: 90%; margin: 0 auto; }
+    #start-screen .start-controls ul { list-style: none; margin: 0; padding: 0; }
+    #start-screen .start-controls li { display: flex; align-items: center; justify-content: space-between; gap: 32px; color: #cbd5e1; font-size: 19px; padding: 6px 0; }
+    #start-screen .start-controls li .keys { display: flex; gap: 6px; }
+    #start-screen .start-controls li .caption { white-space: nowrap; }
+    #start-screen .key { display: inline-block; min-width: 32px; text-align: center; background: #1a2438; border: 1px solid #3a4358; border-bottom-width: 3px; border-radius: 6px; padding: 4px 9px; font-family: 'Courier New', monospace; font-weight: 700; font-size: 17px; color: #ffd700; }
+    #start-screen .start-button { font-size: clamp(20px, 3.4vw, 32px); font-weight: 900; letter-spacing: 4px; color: #f8fafc; text-shadow: 0 0 18px rgba(34,211,238,0.5), 0 0 40px rgba(59,130,246,0.35); animation: start-pulse 1.4s ease-in-out infinite; }
+    @keyframes start-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.75; transform: scale(1.03); } }
+
+    /* Plane selection screen */
+    #select-screen { position: fixed; inset: 0; z-index: 20; display: none; flex-direction: column; align-items: center; justify-content: space-between; padding: 6vh 24px 5vh; background: linear-gradient(to bottom, rgba(11,18,32,0.55) 0%, rgba(11,18,32,0) 28%, rgba(11,18,32,0) 62%, rgba(11,18,32,0.55) 100%); font-family: system-ui, sans-serif; user-select: none; }
+    #select-screen .select-title { font-size: clamp(30px, 5.5vw, 52px); font-weight: 900; letter-spacing: 5px; margin: 0; color: #f8fafc; background: rgba(11,18,32,0.6); border: 4px solid #0b1220; border-radius: 18px; padding: 8px 28px; text-shadow: 0 0 24px rgba(34,211,238,0.55), 0 0 60px rgba(59,130,246,0.4); }
+    #select-screen .select-cards { display: flex; gap: 26px; align-items: center; justify-content: center; }
+    #select-screen .select-card { width: 210px; padding: 22px 18px 18px; text-align: center; background: rgba(10,16,28,0.78); border: 2px solid rgba(255,255,255,0.14); border-radius: 16px; color: #cbd5e1; cursor: pointer; transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease; }
+    #select-screen .select-card svg { width: 150px; height: 96px; color: #9fb3d1; margin-bottom: 12px; }
+    #select-screen .select-card .select-card-name { font-size: 17px; font-weight: 800; letter-spacing: 2px; color: #f8fafc; }
+    #select-screen .select-card .select-card-desc { font-size: 12px; color: #8fa0bd; margin-top: 6px; letter-spacing: 1px; }
+    #select-screen .select-card.selected { border-color: #ffd700; box-shadow: 0 0 26px rgba(255,215,0,0.45); transform: scale(1.08); color: #ffd700; }
+    #select-screen .select-card.selected svg { color: #ffd700; }
+    #select-screen .select-footer { font-size: clamp(14px, 2vw, 20px); font-weight: 800; letter-spacing: 3px; color: #f8fafc; text-shadow: 0 0 18px rgba(34,211,238,0.5); }
+    #select-screen .select-cards.active, #select-screen .select-colors-wrap.active { outline: 2px solid rgba(255,215,0,0.35); outline-offset: 10px; border-radius: 18px; }
+    #select-screen .select-colors-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; background: rgba(10,16,28,0.78); border: 1px solid rgba(255,255,255,0.14); border-radius: 16px; padding: 14px 26px; }
+    #select-screen .select-colors-title { font-size: 11px; letter-spacing: 3px; color: #8fa0bd; }
+    #select-screen .select-colors { display: flex; gap: 12px; }
+    #select-screen .color-swatch { width: 34px; height: 34px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.25); cursor: pointer; transition: transform 0.12s ease, box-shadow 0.12s ease; }
+    #select-screen .color-swatch.selected { border-color: #ffd700; box-shadow: 0 0 16px rgba(255,215,0,0.7); transform: scale(1.2); }
+    /* Radio notification */
+    #radio-notification { position: absolute; top: 14px; right: 14px; max-width: 330px; background: linear-gradient(160deg, #2a3245, #161c28); border: 2px solid #3a4358; border-radius: 14px; padding: 10px 12px; box-shadow: 0 6px 18px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.08); display: none; }
+    #radio-notification .radio-header { display: flex; justify-content: space-between; align-items: center; font-size: 9px; letter-spacing: 2px; color: #8fa0bd; margin-bottom: 6px; }
+    #radio-notification .radio-dot { width: 7px; height: 7px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 6px #4ade80; animation: gps-blink 1.2s infinite; }
+    #radio-notification #radio-text { font-family: 'Courier New', monospace; font-size: 13px; color: #7dffa8; line-height: 1.5; text-shadow: 0 0 8px rgba(125,255,168,0.4); }
   </style>
 </head>
 <body>
   <canvas id="c"></canvas>
   <div id="hud">
-    <div class="big" id="hud-score">0</div>
-    <div id="hud-rings">Rings: 0</div>
-    <div id="hud-streak">Streak: 0</div>
-    <div id="hud-alt">Altitude: 150m</div>
-    <div id="hud-speed">Speed: 60 m/s</div>
-    <div id="hud-arrow-wrap">
-      <div id="hud-arrow">
-        <div class="arrow-head">▲</div>
-        <div class="arrow-tail"></div>
+    <div id="gps-device">
+      <div class="gps-brand"><span>GPS-9000</span><span class="gps-dot"></span></div>
+      <div id="gps-screen">
+        <div id="hud-score">0</div>
+        <div class="gps-row"><span id="hud-rings">Rings: 0</span><span id="hud-streak">Streak: 0</span></div>
       </div>
     </div>
+
+    <div id="radio-notification">
+      <div class="radio-header"><span>RADIO</span><span class="radio-dot"></span></div>
+      <div id="radio-text"></div>
+    </div>
+
+    <div id="altimeter">
+      <div class="alt-key">W</div>
+      <div class="alt-track"><div id="alt-marker"></div></div>
+      <div class="alt-key">S</div>
+      <div id="hud-alt">150m</div>
+    </div>
+
+    <div id="compass">
+      <div class="compass-side">A</div>
+      <div id="compass-dial-wrap">
+        <div id="compass-dial">
+          <span class="c-n">N</span><span class="c-e">E</span><span class="c-s">S</span><span class="c-w">W</span>
+        </div>
+        <div id="compass-nose">▲</div>
+        <div id="compass-ring">▲</div>
+      </div>
+      <div class="compass-side">D</div>
+    </div>
+
+    <div id="speedometer">
+      <div class="speed-side">K</div>
+      <div class="speed-gauge">
+        <div class="speed-track"><div id="speed-fill"></div></div>
+        <div id="hud-speed">60 <small>m/s</small></div>
+      </div>
+      <div class="speed-side">I</div>
+    </div>
+
+    <div id="fps">60 FPS</div>
     <div id="hud-crash"></div>
+  </div>
+  <div id="start-screen">
+    <h1 class="start-title">SAMOLYET</h1>
+    <div class="start-controls">
+      <div class="start-controls-title">CONTROLS</div>
+      <div class="start-controls-inner">
+        <ul>
+          <li><span class="keys"><span class="key">W</span><span class="key">S</span></span><span class="caption">↓ PITCH ↑</span></li>
+          <li><span class="keys"><span class="key">A</span><span class="key">D</span></span><span class="caption">← YAW →</span></li>
+          <li><span class="keys"><span class="key">I</span><span class="key">K</span></span><span class="caption">↑ ENGINES ↓</span></li>
+          <li><span class="keys"><span class="key">P</span></span><span class="caption">U-TURN</span></li>
+        </ul>
+      </div>
+    </div>
+    <div class="start-button">PRESS SPACE TO START</div>
+  </div>
+  <div id="select-screen">
+    <h2 class="select-title">SELECT YOUR PLANE</h2>
+    <div class="select-cards">
+      <div class="select-card" data-type="jet">
+        <svg viewBox="0 0 100 64"><path d="M50 2 L57 24 L94 42 L57 38 L57 50 L43 50 L43 38 L6 42 L43 24 Z" fill="currentColor"/></svg>
+        <div class="select-card-name">PERSONAL JET</div>
+        <div class="select-card-desc">Sleek and fast</div>
+      </div>
+      <div class="select-card" data-type="biplane">
+        <svg viewBox="0 0 100 64"><rect x="45" y="4" width="10" height="56" rx="5" fill="currentColor"/><rect x="8" y="18" width="84" height="6" rx="3" fill="currentColor"/><rect x="13" y="34" width="74" height="6" rx="3" fill="currentColor"/><rect x="38" y="54" width="24" height="4" rx="2" fill="currentColor"/></svg>
+        <div class="select-card-name">BIPLANE CROP DUSTER</div>
+        <div class="select-card-desc">Slow and sturdy</div>
+      </div>
+      <div class="select-card" data-type="fighter">
+        <svg viewBox="0 0 100 64"><path d="M50 2 L55 20 L88 40 L55 36 L55 48 L45 48 L45 36 L12 40 L45 20 Z" fill="currentColor"/><path d="M40 50 L34 60 L46 52 Z" fill="currentColor"/><path d="M60 50 L66 60 L54 52 Z" fill="currentColor"/></svg>
+        <div class="select-card-name">MILITARY FIGHTER</div>
+        <div class="select-card-desc">Angular and sharp</div>
+      </div>
+    </div>
+    <div class="select-colors-wrap">
+      <div class="select-colors-title">COLOR</div>
+      <div class="select-colors">
+        <div class="color-swatch" data-color="0x7dd3fc" style="background:#7dd3fc" title="Light blue"></div>
+        <div class="color-swatch" data-color="0x1e3a8a" style="background:#1e3a8a" title="Dark blue"></div>
+        <div class="color-swatch" data-color="0x22c55e" style="background:#22c55e" title="Green"></div>
+        <div class="color-swatch" data-color="0xef4444" style="background:#ef4444" title="Red"></div>
+        <div class="color-swatch" data-color="0xf97316" style="background:#f97316" title="Orange"></div>
+        <div class="color-swatch" data-color="0xa855f7" style="background:#a855f7" title="Purple"></div>
+        <div class="color-swatch" data-color="0xfacc15" style="background:#facc15" title="Yellow"></div>
+      </div>
+    </div>
+    <div class="select-footer">↑↓ ROW · ← → SELECT · SPACE CONFIRM</div>
   </div>
   <script src="vendor/three.min.js"></script>
   <script src="src/logic/physics.js"></script>
   <script src="src/logic/terrain.js"></script>
   <script src="src/logic/rings.js"></script>
   <script src="src/logic/input.js"></script>
+  <script src="src/logic/radio.js"></script>
   <script src="src/hud.js"></script>
   <script src="src/game.js"></script>
   <script src="src/main.js" defer></script>

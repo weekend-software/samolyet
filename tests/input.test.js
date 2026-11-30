@@ -72,22 +72,22 @@ test('clearKeys clears all held keys', () => {
   assert.strictEqual(getControls(s).roll, 0);
 });
 
-test('setKey KeyC true → speed +1', () => {
+test('setKey KeyI true → speed +1', () => {
   const s = createInputState();
-  setKey(s, 'KeyC', true);
+  setKey(s, 'KeyI', true);
   assert.strictEqual(getControls(s).speed, 1);
 });
 
-test('setKey KeyZ true → speed -1', () => {
+test('setKey KeyK true → speed -1', () => {
   const s = createInputState();
-  setKey(s, 'KeyZ', true);
+  setKey(s, 'KeyK', true);
   assert.strictEqual(getControls(s).speed, -1);
 });
 
-test('KeyC and KeyZ cancel out', () => {
+test('KeyI and KeyK cancel out', () => {
   const s = createInputState();
-  setKey(s, 'KeyC', true);
-  setKey(s, 'KeyZ', true);
+  setKey(s, 'KeyI', true);
+  setKey(s, 'KeyK', true);
   assert.strictEqual(getControls(s).speed, 0);
 });
 

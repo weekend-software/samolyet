@@ -18,9 +18,11 @@ Then open http://localhost:8080
 - **S** — nose up
 - **A** — seek left
 - **D** — seek right
-- **Z** — decrease speed (min 30 m/s)
-- **C** — increase speed (max 90 m/s); falls back to 60 m/s when not pressed
+- **I** — increase speed (max 330 m/s; gain is f(speed): easy at low speeds, slow near the max, ~1 minute to reach the max)
+- **K** — decrease speed (min 30 m/s)
 - **Arrow keys / Space** — prevented from scrolling the page
+
+Flying slower than 60 m/s slowly drops altitude. Flying faster than 120 m/s adds increasing screen shake. When the next ring is far away, the plane steers toward it automatically (rate is f(distance)).
 
 ## How it scores
 
@@ -39,7 +41,7 @@ Pure logic modules (`src/logic/*.js`) are Three.js-free and unit-tested. The ren
 - `index.html` — entry page
 - `src/main.js` — entry point + keyboard wiring
 - `src/game.js` — Three.js scene, camera, loop, crash/respawn
-- `src/hud.js` — DOM HUD
+- `src/hud.js` — DOM HUD (GPS device, altimeter, compass, speedometer, FPS)
 - `src/logic/physics.js` — plane physics (pure)
 - `src/logic/terrain.js` — crop-field color/chunk math (pure)
 - `src/logic/rings.js` — ring route/collision/scoring (pure)

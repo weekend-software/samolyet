@@ -9,6 +9,25 @@
   var guideRingId = -1;
   var particles = null;
   var lastTime = 0;
+  var fpsFrames = 0;
+  var fpsTimer = 0;
+  var fps = 60;
+  var uTurn = null;
+  var pHeld = false;
+  var U_TURN_DURATION = 0.7;
+  // start point: center of chunk (0,0) — 8 fields x 120m = 960m, so 480m
+  var START = { x: 480, y: 150, z: 480 };
+  var screen = 'start'; // 'start' | 'select' | 'game'
+  var planeTypes = ['jet', 'biplane', 'fighter'];
+  var selectedIndex = 0;
+  var selectedType = 'jet';
+  var colors = [0x7dd3fc, 0x1e3a8a, 0x22c55e, 0xef4444, 0xf97316, 0xa855f7, 0xfacc15];
+  var selectedColorIndex = 3;
+  var selectedColor = colors[selectedColorIndex];
+  var activeRow = 'planes'; // 'planes' | 'colors'
+  var menuAnimId = null;
+  var menuPlanes = [];
+  var menuTime = 0;
   var state = {
     score: 0,
     ringsPassed: 0,
@@ -17,7 +36,11 @@
     speed: 60,
     nextRing: null,
     arrowAngle: 0,
-    crashed: false
+    crashed: false,
+    fps: 60,
+    notification: null,
+    notificationShowTimer: 0,
+    radioTimer: 10
   };
 
   function initScene(canvas) {
@@ -26,8 +49,8 @@
     renderer.setSize(window.innerWidth, window.innerHeight);
     scene = new THREE.Scene();
     scene.background = new THREE.Color(0x87b5e0);
-    scene.fog = new THREE.Fog(0x87b5e0, 200, 1800);
-    camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 5000);
+    scene.fog = new THREE.Fog(0x87b5e0, 200, 4000);
+    camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 6000);
     camera.position.set(0, 160, -25);
     scene.add(new THREE.AmbientLight(0xffffff, 0.7));
     var dir = new THREE.DirectionalLight(0xffffff, 0.9);
@@ -40,30 +63,150 @@
     });
   }
 
-  function buildPlane() {
+  function buildPlane(type, color) {
+    type = type || 'jet';
+    color = color != null ? color : 0xe74c3c;
     var group = new THREE.Group();
-    var mat = new THREE.MeshLambertMaterial({ color: 0xe74c3c, flatShading: true });
+    var mat = new THREE.MeshLambertMaterial({ color: color, flatShading: true });
     var dark = new THREE.MeshLambertMaterial({ color: 0x2c3e50, flatShading: true });
-    var fuselage = new THREE.Mesh(new THREE.BoxGeometry(2, 1.5, 9), mat);
-    group.add(fuselage);
-    var nose = new THREE.Mesh(new THREE.ConeGeometry(1, 3, 4), mat);
-    nose.rotation.x = Math.PI / 2;
-    nose.position.set(0, 0, 6);
-    group.add(nose);
-    var wing = new THREE.Mesh(new THREE.BoxGeometry(11, 0.3, 2.6), mat);
-    wing.position.set(0, 0, 0.5);
-    group.add(wing);
-    var tail = new THREE.Mesh(new THREE.BoxGeometry(4, 0.25, 1.8), dark);
-    tail.position.set(0, 0, -4.5);
-    group.add(tail);
-    var vstab = new THREE.Mesh(new THREE.BoxGeometry(0.25, 2.2, 1.6), dark);
-    vstab.position.set(0, 1.2, -4.5);
-    group.add(vstab);
+
+    if (type === 'biplane') {
+      // crop duster — biplane with two wings and a propeller
+      var fuselage = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.4, 8), mat);
+      group.add(fuselage);
+      var nose = new THREE.Mesh(new THREE.ConeGeometry(0.8, 2.4, 4), mat);
+      nose.rotation.x = Math.PI / 2;
+      nose.position.set(0, 0, 5.2);
+      group.add(nose);
+      var upperWing = new THREE.Mesh(new THREE.BoxGeometry(12, 0.25, 2.2), mat);
+      upperWing.position.set(0, 1.3, 0.6);
+      group.add(upperWing);
+      var lowerWing = new THREE.Mesh(new THREE.BoxGeometry(10, 0.25, 2.2), mat);
+      lowerWing.position.set(0, -1.1, 0.6);
+      group.add(lowerWing);
+      var strutGeo = new THREE.BoxGeometry(0.2, 2.4, 0.2);
+      var strut1 = new THREE.Mesh(strutGeo, dark);
+      strut1.position.set(-4.5, 0.1, 0.6);
+      group.add(strut1);
+      var strut2 = new THREE.Mesh(strutGeo, dark);
+      strut2.position.set(4.5, 0.1, 0.6);
+      group.add(strut2);
+      var tail = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.25, 1.6), dark);
+      tail.position.set(0, 0, -4.2);
+      group.add(tail);
+      var vstab = new THREE.Mesh(new THREE.BoxGeometry(0.25, 1.9, 1.4), dark);
+      vstab.position.set(0, 1.1, -4.2);
+      group.add(vstab);
+      var prop = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.6, 0.5), dark);
+      prop.position.set(0, 0, 6.6);
+      group.add(prop);
+    } else if (type === 'fighter') {
+      // military fighter — angular, twin tail fins
+      var fuselage = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.3, 9), mat);
+      group.add(fuselage);
+      var nose = new THREE.Mesh(new THREE.ConeGeometry(0.85, 3.4, 4), mat);
+      nose.rotation.x = Math.PI / 2;
+      nose.position.set(0, 0, 6.2);
+      group.add(nose);
+      var wing = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.25, 2.4), mat);
+      wing.position.set(0, 0, 0.8);
+      group.add(wing);
+      var tail = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.25, 1.7), dark);
+      tail.position.set(0, 0.4, -4.4);
+      group.add(tail);
+      var fin1 = new THREE.Mesh(new THREE.BoxGeometry(0.25, 1.8, 1.3), dark);
+      fin1.position.set(-1.6, 1.1, -4.2);
+      fin1.rotation.z = 0.5;
+      group.add(fin1);
+      var fin2 = new THREE.Mesh(new THREE.BoxGeometry(0.25, 1.8, 1.3), dark);
+      fin2.position.set(1.6, 1.1, -4.2);
+      fin2.rotation.z = -0.5;
+      group.add(fin2);
+      var vstab = new THREE.Mesh(new THREE.BoxGeometry(0.25, 2.2, 1.5), dark);
+      vstab.position.set(0, 1.4, -4.4);
+      group.add(vstab);
+    } else {
+      // personal jet — sleek and long
+      var fuselage = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.2, 9.5), mat);
+      group.add(fuselage);
+      var nose = new THREE.Mesh(new THREE.ConeGeometry(0.9, 3.6, 4), mat);
+      nose.rotation.x = Math.PI / 2;
+      nose.position.set(0, 0, 6.5);
+      group.add(nose);
+      var wing = new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.25, 2.2), mat);
+      wing.position.set(0, 0, 0.4);
+      group.add(wing);
+      var tail = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.25, 1.6), dark);
+      tail.position.set(0, 0, -4.6);
+      group.add(tail);
+      var vstab = new THREE.Mesh(new THREE.BoxGeometry(0.25, 2.0, 1.5), dark);
+      vstab.position.set(0, 1.2, -4.6);
+      group.add(vstab);
+    }
     group.rotation.order = 'YXZ';
     return group;
   }
 
-  function buildTerrainChunk(ix, iz) {
+  function buildSeaChunk(ix, iz) {
+    var FIELD_SIZE = Terrain.FIELD_SIZE;
+    var CHUNK_FIELDS = Terrain.CHUNK_FIELDS;
+    var size = CHUNK_FIELDS * FIELD_SIZE;
+    var originX = ix * size;
+    var originZ = iz * size;
+    var geom = new THREE.PlaneGeometry(size, size);
+    geom.rotateX(-Math.PI / 2);
+    var mesh = new THREE.Mesh(geom, new THREE.MeshLambertMaterial({ color: 0x1d6fa5 }));
+    mesh.position.set(originX + size / 2, 0, originZ + size / 2);
+    return mesh;
+  }
+
+  function buildCityChunk(ix, iz) {
+    var FIELD_SIZE = Terrain.FIELD_SIZE;
+    var CHUNK_FIELDS = Terrain.CHUNK_FIELDS;
+    var size = CHUNK_FIELDS * FIELD_SIZE;
+    var originX = ix * size;
+    var originZ = iz * size;
+    var group = new THREE.Group();
+    var baseGeom = new THREE.PlaneGeometry(size, size);
+    baseGeom.rotateX(-Math.PI / 2);
+    var base = new THREE.Mesh(baseGeom, new THREE.MeshLambertMaterial({ color: 0x3a3f4a }));
+    base.position.set(originX + size / 2, 0, originZ + size / 2);
+    group.add(base);
+    var buildings = Terrain.cityBuildings(ix, iz, 140);
+    for (var i = 0; i < buildings.length; i++) {
+      var b = buildings[i];
+      var bmat = new THREE.MeshLambertMaterial({ color: 0x5a6472, flatShading: true });
+      var building = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.d), bmat);
+      building.position.set(originX + b.x, b.h / 2, originZ + b.z);
+      group.add(building);
+    }
+    return group;
+  }
+
+  function buildVillageChunk(ix, iz) {
+    var FIELD_SIZE = Terrain.FIELD_SIZE;
+    var CHUNK_FIELDS = Terrain.CHUNK_FIELDS;
+    var size = CHUNK_FIELDS * FIELD_SIZE;
+    var originX = ix * size;
+    var originZ = iz * size;
+    var group = new THREE.Group();
+    var baseGeom = new THREE.PlaneGeometry(size, size);
+    baseGeom.rotateX(-Math.PI / 2);
+    var base = new THREE.Mesh(baseGeom, new THREE.MeshLambertMaterial({ color: 0x8a6a4a }));
+    base.position.set(originX + size / 2, 0, originZ + size / 2);
+    group.add(base);
+    var houses = Terrain.villageHouses(ix, iz, 50);
+    for (var i = 0; i < houses.length; i++) {
+      var h = houses[i];
+      var hmat = new THREE.MeshLambertMaterial({ color: 0xc9a06a, flatShading: true });
+      var house = new THREE.Mesh(new THREE.BoxGeometry(h.w, h.h, h.d), hmat);
+      house.position.set(originX + h.x, h.h / 2, originZ + h.z);
+      group.add(house);
+    }
+    return group;
+  }
+
+  function buildFieldChunk(ix, iz) {
     var FIELD_SIZE = Terrain.FIELD_SIZE;
     var CHUNK_FIELDS = Terrain.CHUNK_FIELDS;
     var positions = [];
@@ -96,6 +239,14 @@
     return new THREE.Mesh(geom, mat);
   }
 
+  function buildTerrainChunk(ix, iz) {
+    var region = Terrain.chunkRegion(ix, iz);
+    if (region === 'sea') return buildSeaChunk(ix, iz);
+    if (region === 'city') return buildCityChunk(ix, iz);
+    if (region === 'village') return buildVillageChunk(ix, iz);
+    return buildFieldChunk(ix, iz);
+  }
+
   function buildCloud() {
     var group = new THREE.Group();
     var mat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true, transparent: true, opacity: 0.92 });
@@ -107,6 +258,8 @@
       blob.scale.set(1.4, 0.7, 1);
       group.add(blob);
     }
+    // clouds are up to 3x the base size
+    group.scale.setScalar(1 + Math.random() * 2);
     return group;
   }
 
@@ -243,15 +396,15 @@
       var p = clouds[i].position;
       var dx = p.x - planeState.pos.x;
       var dz = p.z - planeState.pos.z;
-      if (dx * dx + dz * dz > 1800 * 1800) {
+      if (dx * dx + dz * dz > 2000 * 2000) {
         scene.remove(clouds[i]);
         clouds.splice(i, 1);
       }
     }
-    while (clouds.length < 20) {
+    while (clouds.length < 40) {
       var cloud = buildCloud();
       var angle = Math.random() * Math.PI * 2;
-      var dist = 200 + Math.random() * 1300;
+      var dist = 200 + Math.random() * 1600;
       cloud.position.set(
         planeState.pos.x + Math.cos(angle) * dist,
         150 + Math.random() * 110,
@@ -280,6 +433,16 @@
     }
   }
 
+  function applyScreenShake() {
+    var startSpeed = 120;
+    if (plane.speed <= startSpeed) return;
+    var t = Math.min(1, (plane.speed - startSpeed) / (Physics.MAX_SPEED - startSpeed));
+    var mag = t * 1.8;
+    camera.position.x += (Math.random() - 0.5) * mag;
+    camera.position.y += (Math.random() - 0.5) * mag;
+    camera.position.z += (Math.random() - 0.5) * mag;
+  }
+
   function updateCamera(planeState) {
     var fwd = { x: Math.sin(planeState.heading), z: Math.cos(planeState.heading) };
     var dist = 28;
@@ -299,16 +462,114 @@
     );
   }
 
+  function initMenu() {
+    if (menuAnimId) return;
+    document.body.classList.add('menu-mode');
+    var canvas = document.getElementById('c');
+    initScene(canvas);
+    // ground + sky behind the start screen
+    updateTerrain({ pos: { x: START.x, y: START.y, z: START.z } });
+    updateClouds({ pos: { x: START.x, y: START.y, z: START.z } });
+    // couple of airplanes flying at a distance
+    var headings = [0.35, -0.55, 1.15, 0.7, -0.9, 1.5];
+    for (var i = 0; i < headings.length; i++) {
+      var mesh = buildPlane();
+      var heading = headings[i];
+      var altitude = 175 + i * 40;
+      var dist = 400 + i * 420;
+      // 80% of the demo planes fly at normal speed, 20% at 50-100% of maximum speed
+      var speed;
+      if (Math.random() < 0.2) {
+        speed = (0.5 + Math.random() * 0.5) * Physics.MAX_SPEED;
+      } else {
+        speed = 55 + Math.random() * 20;
+      }
+      mesh.position.set(START.x + Math.sin(heading) * dist, altitude, START.z + Math.cos(heading) * dist);
+      mesh.rotation.y = heading;
+      scene.add(mesh);
+      menuPlanes.push({ mesh: mesh, heading: heading, speed: speed, altitude: altitude });
+    }
+    bindSelectClicks();
+    menuLoop();
+  }
+
+  function menuLoop() {
+    menuAnimId = requestAnimationFrame(menuLoop);
+    var dt = 0.016;
+    menuTime += dt;
+    for (var i = 0; i < menuPlanes.length; i++) {
+      var mp = menuPlanes[i];
+      mp.mesh.position.x += Math.sin(mp.heading) * mp.speed * dt;
+      mp.mesh.position.z += Math.cos(mp.heading) * mp.speed * dt;
+      mp.mesh.rotation.y = mp.heading;
+      var dx = mp.mesh.position.x - START.x;
+      var dz = mp.mesh.position.z - START.z;
+      if (dx * dx + dz * dz > 2600 * 2600) {
+        mp.mesh.position.x = START.x - Math.sin(mp.heading) * 2200;
+        mp.mesh.position.z = START.z - Math.cos(mp.heading) * 2200;
+      }
+    }
+    for (var j = 0; j < clouds.length; j++) {
+      clouds[j].position.x += 2.2 * dt;
+      if (clouds[j].position.x - START.x > 2200) clouds[j].position.x = START.x - 2200;
+    }
+    camera.position.x = START.x + Math.sin(menuTime * 0.12) * 30;
+    camera.position.y = 155 + Math.sin(menuTime * 0.07) * 12;
+    camera.position.z = START.z - 130;
+    camera.lookAt(START.x, 150, START.z + 320);
+    renderer.render(scene, camera);
+  }
+
+  function easeInOutCubic(t) {
+    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  }
+
+  function startUTurn() {
+    if (uTurn || !plane) return;
+    uTurn = { t: 0, duration: U_TURN_DURATION, startHeading: plane.heading };
+  }
+
+  function updateUTurn(dt) {
+    uTurn.t += dt;
+    var t = Math.min(1, uTurn.t / uTurn.duration);
+    var e = easeInOutCubic(t);
+    plane.heading = uTurn.startHeading + Math.PI * e;
+    plane.roll = Math.sin(Math.PI * e) * 0.9;
+    plane.pitch = 0;
+    plane.pos.x += Math.sin(plane.heading) * plane.speed * dt;
+    plane.pos.z += Math.cos(plane.heading) * plane.speed * dt;
+    if (t >= 1) {
+      plane.heading = uTurn.startHeading + Math.PI;
+      plane.roll = 0;
+      uTurn = null;
+    }
+  }
+
   function loop(now) {
     if (!lastTime) lastTime = now;
     var dt = Math.min((now - lastTime) / 1000, 0.1);
     lastTime = now;
 
     var controls = Input.getControls(inputState);
-    var prevPos = { x: plane.pos.x, y: plane.pos.y, z: plane.pos.z };
-    plane = Physics.updatePlane(plane, controls, dt);
-
     var ring = ringSet.rings[0];
+    var prevPos = { x: plane.pos.x, y: plane.pos.y, z: plane.pos.z };
+    if (uTurn) {
+      // near-instant U-turn: roll out and back while heading swings 180 degrees
+      updateUTurn(dt);
+    } else {
+      // when far from the next ring, steer toward it (rate is f(distance)).
+      // A manually changed direction is never overridden by the auto-steer;
+      // the plane only tunes back to normal values when just a few degrees away.
+      if (ring) {
+        var manualRoll = controls.roll !== 0;
+        var autoRoll = Rings.autoTurnRoll(ring, plane.pos, plane.heading, manualRoll);
+        if (autoRoll !== 0) {
+          controls.roll = Math.max(-1, Math.min(1, controls.roll + autoRoll));
+        }
+      }
+      plane = Physics.updatePlane(plane, controls, dt);
+    }
+
     if (ring && Rings.checkRingPass(prevPos, plane.pos, ring)) {
       state.streak++;
       state.score += Rings.ringScore(state.streak);
@@ -326,7 +587,19 @@
       setTimeout(function () { state.crashed = false; }, 1500);
     }
 
-    var intensity = (plane.speed - Physics.MIN_SPEED) / (Physics.MAX_SPEED - Physics.MIN_SPEED);
+    // radio communications notifications
+    if (state.notification) {
+      state.notificationShowTimer -= dt;
+      if (state.notificationShowTimer <= 0) state.notification = null;
+    }
+    state.radioTimer -= dt;
+    if (state.radioTimer <= 0) {
+      state.notification = Radio.generateMessage(Math.random);
+      state.notificationShowTimer = 6;
+      state.radioTimer = 18 + Math.random() * 18;
+    }
+
+    var intensity = (plane.speed - Physics.MIN_SPEED) / 120;
     intensity = Math.max(0, Math.min(1, intensity));
     spawnParticles(intensity, plane);
     updateParticles(dt);
@@ -336,6 +609,7 @@
     updateRings(ringSet);
     updateRouteGuideRings(ringSet);
     updateCamera(plane);
+    applyScreenShake();
 
     planeMesh.position.set(plane.pos.x, plane.pos.y, plane.pos.z);
     planeMesh.rotation.y = plane.heading;
@@ -344,6 +618,7 @@
 
     state.altitude = plane.pos.y;
     state.speed = plane.speed;
+    state.heading = plane.heading;
     state.nextRing = ringSet.rings[0] || null;
     if (state.nextRing) {
       state.arrowAngle = Rings.bearingTo(state.nextRing, plane.pos, plane.heading);
@@ -351,29 +626,152 @@
       state.arrowAngle = 0;
     }
 
+    fpsFrames++;
+    fpsTimer += dt;
+    if (fpsTimer >= 0.5) {
+      fps = Math.round(fpsFrames / fpsTimer);
+      fpsFrames = 0;
+      fpsTimer = 0;
+    }
+    state.fps = fps;
+
     if (window.__hud && window.__hud.update) window.__hud.update(state);
 
     renderer.render(scene, camera);
     requestAnimationFrame(loop);
   }
 
-  window.__game = {
-    state: state,
-    setKey: function (code, down) { Input.setKey(inputState, code, down); },
-    clearKeys: function () { Input.clearKeys(inputState); },
-    start: function () {
-      if (window.__game._started) return;
-      window.__game._started = true;
+  function bindSelectClicks() {
+    var cards = document.querySelectorAll('.select-card');
+    for (var i = 0; i < cards.length; i++) {
+      (function (index) {
+        cards[index].addEventListener('click', function () {
+          if (screen !== 'select') return;
+          if (index === selectedIndex && activeRow === 'planes') {
+            start();
+          } else {
+            selectedIndex = index;
+            activeRow = 'planes';
+            updateSelectionUI();
+          }
+        });
+      })(i);
+    }
+    var swatches = document.querySelectorAll('.color-swatch');
+    for (var j = 0; j < swatches.length; j++) {
+      (function (index) {
+        swatches[index].addEventListener('click', function () {
+          if (screen !== 'select') return;
+          selectedColorIndex = index;
+          activeRow = 'colors';
+          updateSelectionUI();
+        });
+      })(j);
+    }
+  }
+
+  function updateSelectionUI() {
+    var cards = document.querySelectorAll('.select-card');
+    for (var i = 0; i < cards.length; i++) {
+      if (i === selectedIndex) cards[i].classList.add('selected');
+      else cards[i].classList.remove('selected');
+    }
+    selectedType = planeTypes[selectedIndex];
+    var swatches = document.querySelectorAll('.color-swatch');
+    for (var j = 0; j < swatches.length; j++) {
+      if (j === selectedColorIndex) swatches[j].classList.add('selected');
+      else swatches[j].classList.remove('selected');
+    }
+    selectedColor = colors[selectedColorIndex];
+    var cardsWrap = document.querySelector('.select-cards');
+    var colorsWrap = document.querySelector('.select-colors-wrap');
+    if (cardsWrap) cardsWrap.classList.toggle('active', activeRow === 'planes');
+    if (colorsWrap) colorsWrap.classList.toggle('active', activeRow === 'colors');
+  }
+
+  function showSelect() {
+    if (screen !== 'start') return;
+    screen = 'select';
+    var startScreen = document.getElementById('start-screen');
+    if (startScreen) startScreen.style.display = 'none';
+    var selectScreen = document.getElementById('select-screen');
+    if (selectScreen) selectScreen.style.display = 'flex';
+    updateSelectionUI();
+  }
+
+  function moveSelection(delta) {
+    selectedIndex = Math.max(0, Math.min(planeTypes.length - 1, selectedIndex + delta));
+    updateSelectionUI();
+  }
+
+  function moveColor(delta) {
+    selectedColorIndex = Math.max(0, Math.min(colors.length - 1, selectedColorIndex + delta));
+    updateSelectionUI();
+  }
+
+  function start() {
+    if (window.__game._started) return;
+    window.__game._started = true;
+    screen = 'game';
+    if (menuAnimId) {
+      cancelAnimationFrame(menuAnimId);
+      menuAnimId = null;
+    }
+    for (var i = 0; i < menuPlanes.length; i++) scene.remove(menuPlanes[i].mesh);
+    menuPlanes = [];
+    document.body.classList.remove('menu-mode');
+    var startScreen = document.getElementById('start-screen');
+    if (startScreen) startScreen.style.display = 'none';
+    var selectScreen = document.getElementById('select-screen');
+    if (selectScreen) selectScreen.style.display = 'none';
+    if (!scene) {
       var canvas = document.getElementById('c');
       initScene(canvas);
-      plane = Physics.createPlane();
-      inputState = Input.createInputState();
-      ringSet = Rings.createRingSet();
-      planeMesh = buildPlane();
-      scene.add(planeMesh);
-      initParticles();
-      lastTime = 0;
-      requestAnimationFrame(loop);
     }
+    plane = Physics.createPlane({ pos: { x: START.x, y: START.y, z: START.z } });
+    inputState = Input.createInputState();
+    ringSet = Rings.createRingSet({ x: START.x, y: START.y, z: START.z });
+    planeMesh = buildPlane(selectedType, selectedColor);
+    scene.add(planeMesh);
+    initParticles();
+    lastTime = 0;
+    requestAnimationFrame(loop);
+  }
+
+  window.__game = {
+    state: state,
+    initMenu: initMenu,
+    screen: function () { return screen; },
+    setKey: function (code, down) {
+      if (screen === 'start') {
+        if (down && (code === 'Space' || code === 'Enter')) showSelect();
+        return;
+      }
+      if (screen === 'select') {
+        if (down) {
+          if (code === 'ArrowLeft' || code === 'KeyA') {
+            if (activeRow === 'planes') moveSelection(-1); else moveColor(-1);
+            return;
+          }
+          if (code === 'ArrowRight' || code === 'KeyD') {
+            if (activeRow === 'planes') moveSelection(1); else moveColor(1);
+            return;
+          }
+          if (code === 'ArrowUp' || code === 'KeyW') { activeRow = 'planes'; updateSelectionUI(); return; }
+          if (code === 'ArrowDown' || code === 'KeyS') { activeRow = 'colors'; updateSelectionUI(); return; }
+          if (code === 'Space' || code === 'Enter') { start(); return; }
+        }
+        return;
+      }
+      if (code === 'KeyP') {
+        if (down && !pHeld) startUTurn();
+        pHeld = !!down;
+        return;
+      }
+      if (!inputState) return;
+      Input.setKey(inputState, code, down);
+    },
+    clearKeys: function () { Input.clearKeys(inputState); },
+    start: start
   };
 })();

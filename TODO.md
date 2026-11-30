@@ -1,6 +1,6 @@
-# Flight Simulator — TODO
+# SAMOLYET - TODO
 
-## Completed
+## First implementation
 
 - [x] Scaffold + vendored Three.js + smoke test
 - [x] Pure plane physics (TDD)
@@ -11,18 +11,41 @@
 - [x] HUD + crash/respawn + input wiring
 - [x] Final verification + design doc
 - [x] Fix: correct controls — W nose down, S nose up, A seek left, D seek right
-- [x] Dynamic speed control (Z slow, C fast, fallback to cruise)
+- [x] Dynamic speed control (K slow, I fast, fallback to cruise)
 - [x] Particles trail, route guide rings, arrow tail
 - [x] Fix: arrow direction, reset pitch/roll on crash, boundary semantics
 
-## Pending
+## Core gameplay fixes
 
-- [ ] Increase possible distance for next ring spawn so it would be harder to miss it
-- [ ] Increase max climbing rate
-- [ ] Do not fallback to default speed from minimal value, only from higher ones
-- [ ] Change acceleration from C to I
-- [ ] Change decceleration from Z to K
-- [ ] Replace altitude value with simple altimeter with W at the top and S at the bottom
-- [ ] Replace ring arrow with compass with A and D on the sides, compass also shows N direction arrow and ring arrow, it rotates on seeking maneurs
-- [ ] Replace speed value with speedometer with I and K at the sides
-- [ ] Replace score, rings and streak with some stylized radio / GPS device
+- [x] Increase possible distance for next ring spawn so it would be harder to miss it
+- [x] Do not fallback to default speed from minimal value, only from higher ones
+- [x] Increase max climbing rate
+- [x] Change acceleration button from C to I
+- [x] Change decceleration button from Z to K
+- [x] Set max speed as 330 m/s (speed gain is f(speed): easy to reach lower values, slower to reach maximum one, target time to reach max value is 1 minute)
+- [x] Add increasing screen shaking when flying on higher speeds (from 120 m/s to max)
+- [x] Slowly drop altitude when flying slower than 60 m/s (should be significantly lower drop rate than manual altitude gain)
+- [x] When on significant range from next ring, turn plane (rate is f(distance)) to correct course
+- [x] Do not fallback to normal pitch/yaw when direction changed manually. Only tune to normal values when aircraft is just few degrees away.
+- [x] Add near-instant U-turn with proper animation by pressing P button
+
+
+# Better looking
+
+- [x] Add small FPS counter in right bottom corner
+- [x] Increase draw distance
+- [x] Increase clouds sizes (up to 3x) and count (2x)
+- [x] Replace altitude value with simple altimeter with W at the top and S at the bottom
+- [x] Replace ring arrow with compass with A and D on the sides, compass also shows N direction arrow and ring arrow, it rotates on seeking maneurs
+- [x] Replace speed value with speedometer with I and K at the sides
+- [x] Replace score, rings and streak with some stylized radio / GPS device
+- [ ] Add "storm" areas with darker clouds, heavy reain and lighning bolts effects
+- [ ] Make ring highlighted when course is correct (plane would cross it)
+
+# Add meta game
+
+- [x] Add start screen with hero "SAMOLYET" title, controls instructions and "start game" binded to "space" button
+- [x] Add airplane selections screen with 3 different plane types (personal jet, biplane crop duster, military fighter)
+- [x] Add plane color selection on plane selection screen (light blue, dark blue, green, red, orange, purple, yellow)
+- [x] Add variable terrain: seas (with animated waves), cities (with dead simple 3d buildings) — waves removed for now
+- [x] Add notifications with text "radio communications" (e.g. "AX-512-F, this is radio tower NTK-51, please proceed to closest airport")
