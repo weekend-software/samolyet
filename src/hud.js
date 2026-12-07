@@ -57,12 +57,9 @@
     }
 
     // Altimeter
-    var alt = el('hud-alt');
-    if (alt) alt.textContent = Math.round(state.altitude) + 'm';
-    var marker = el('alt-marker');
     var scale = el('alt-scale');
     var nextMarker = el('next-ring-marker');
-    if (marker && scale) {
+    if (scale) {
       // We want the tick at getPosition(state.altitude) to be at 85px.
       // Since ticks are at -getPosition(h), we want -getPosition(state.altitude) + Y = 85.
       // So Y = 85 + getPosition(state.altitude).

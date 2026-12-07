@@ -28,9 +28,8 @@
     #altimeter .alt-scale { position: absolute; width: 100%; left: 0; top: 0; }
     #altimeter .scale-tick { position: absolute; left: 0; width: 100%; height: 1px; background: rgba(255,255,255,0.2); }
     #altimeter .scale-num { position: absolute; left: 4px; top: -7px; font-family: 'Courier New', monospace; font-size: 10px; color: #8fa0bd; white-space: nowrap; }
-    #altimeter .alt-marker { position: absolute; left: -15px; width: 75px; height: 4px; background: #ffd700; border-radius: 2px; box-shadow: 0 0 10px #ffd700; z-index: 10; top: 85px; }
+    #altimeter .alt-current-arrow { position: absolute; right: 1px; top: 50%; transform: translateY(-50%); width: 0; height: 0; border-top: 8px solid transparent; border-bottom: 8px solid transparent; border-right: 12px solid #fff; filter: drop-shadow(0 0 5px rgba(255,255,255,0.9)); z-index: 10; }
     #altimeter .next-ring-marker { display: none; position: absolute; left: -15px; width: 75px; height: 2px; background: #ffd700; border-radius: 2px; opacity: 0.6; z-index: 5; }
-    #hud-alt { font-family: 'Courier New', monospace; font-size: 13px; color: #e2e8f0; font-weight: 700; }
 
     /* Compass */
     #compass { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; background: rgba(10,16,28,0.72); border: 1px solid rgba(255,255,255,0.12); border-radius: 16px; padding: 10px 16px; }
@@ -151,10 +150,9 @@
       <div class="alt-key">W</div>
       <div class="alt-track">
         <div id="alt-scale"></div>
-        <div id="alt-marker"></div>
-      </div >
+      </div>
       <div class="alt-key">S</div>
-      <div id="hud-alt">150m</div>
+      <div class="alt-current-arrow"></div>
     </div>
 
     <div id="compass">
