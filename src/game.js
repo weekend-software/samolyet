@@ -888,10 +888,12 @@
     camera.position.z += (Math.random() - 0.5) * mag;
   }
 
-  // Grow / shrink the fatigue curtains smoothly.
-  function setCurtains(height) {
-    if (fatigueCurtainTop) fatigueCurtainTop.style.height = height + '%';
-    if (fatigueCurtainBottom) fatigueCurtainBottom.style.height = height + '%';
+  // Grow / shrink the fatigue curtains smoothly. Top and bottom heights are
+  // set independently so the convergence point sits slightly below the centre
+  // of the screen (the lower curtain moves slower).
+  function setCurtains(topH, bottomH) {
+    if (fatigueCurtainTop) fatigueCurtainTop.style.height = topH + '%';
+    if (fatigueCurtainBottom) fatigueCurtainBottom.style.height = bottomH + '%';
   }
 
   // A lightning flash across the whole screen.
@@ -1085,11 +1087,18 @@
     Sound.setEngineSpeed((plane.speed - Physics.MIN_SPEED) / (Physics.MAX_SPEED - Physics.MIN_SPEED));
 
     // --- Pilot fatigue curtains ---
-    // At 50% energy the eyelid curtains start; at 25% they leave 50% of the
-    // screen visible (25% each); at 0% they cover 75% (37.5% each).
+    // At 50% energy the curtains start; at 25% they leave 50% of the screen
+    // visible; at 0%, 25%. The visible band's centre is anchored 10% below
+    // the screen centre, so the bottom curtain moves slower than the top.
     var energy = fatigue.energy;
     var curtainH = Math.max(0, Math.min(37.5, (50 - energy) / 25 * 25));
-    setCurtains(curtainH);
+    var visible = 100 - 2 * curtainH;
+    var center = 60; // convergence point — 10% below the 50% screen centre
+    var bandTop = center - visible / 2;
+    var bandBottom = center + visible / 2;
+    if (bandTop < 0) { bandBottom -= bandTop; bandTop = 0; }
+    if (bandBottom > 100) { bandTop -= (bandBottom - 100); bandBottom = 100; }
+    setCurtains(bandTop, 100 - bandBottom);
 
     // radio communications notifications
     if (state.notification) {
