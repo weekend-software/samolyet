@@ -682,7 +682,7 @@
     if (nearest > audible) return;
     var proximity = 1 - nearest / audible; // 0 far .. 1 close
     Sound.playGull(0.35 + proximity * 0.65);
-    nextGullCrySec = nowSec + 3.5 + Math.random() * 4.5;
+    nextGullCrySec = nowSec + 7.0 + Math.random() * 9.0;
   }
 
   function updateRings(ringSetState) {
