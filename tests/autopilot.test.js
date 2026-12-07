@@ -51,19 +51,55 @@ test('fly phase: pitches toward the ring altitude', () => {
   assert.ok(controls.pitch > 0, `expected positive pitch (climb toward ring), got ${controls.pitch}`);
 });
 
-test('fly phase: speed holds at 60 — too slow → accelerate, too fast → slow down, else normal', () => {
+test('fly phase: aligned course holds fast speed up to 120 m/s', () => {
   const s = Autopilot.createState();
+  const plane = makePlane(); // ring dead ahead, d*=0
   const ring = makeRing();
-  const plane = makePlane();
-  plane.speed = 100;
-  let { controls } = Autopilot.update(s, plane, ring, 0.016);
-  assert.strictEqual(controls.speed, -1, 'should slow down when above 60');
-  plane.speed = 20;
-  ({ controls } = Autopilot.update(s, plane, ring, 0.016));
-  assert.strictEqual(controls.speed, 1, 'should accelerate when below 60');
   plane.speed = 60;
+  let { controls } = Autopilot.update(s, plane, ring, 0.016);
+  assert.strictEqual(controls.speedTarget, 120, 'aligned course should push speed toward 120');
+  plane.speed = 90;
   ({ controls } = Autopilot.update(s, plane, ring, 0.016));
-  assert.strictEqual(controls.speed, 0, 'no change at 60');
+  assert.strictEqual(controls.speedTarget, 120, 'aligned course should hold 120, not decay');
+});
+
+test('fly phase: nudging caps speed at 60 m/s', () => {
+  const s = Autopilot.createState();
+  const plane = makePlane();
+  // ring far off to the left -> nudging
+  const ring = { id: 1, center: { x: 400, y: 150, z: 600 }, heading: 0, radius: 18, passed: false };
+  plane.speed = 120;
+  let { controls } = Autopilot.update(s, plane, ring, 0.016);
+  assert.strictEqual(controls.speedTarget, 60, 'correcting should cap speed at 60');
+  plane.speed = 45;
+  ({ controls } = Autopilot.update(s, plane, ring, 0.016));
+  assert.strictEqual(controls.speedTarget, 60, 'correcting should not speed up beyond 60');
+});
+
+test('align phase: aligned holds 120 m/s, nudging caps at 60 m/s', () => {
+  const s = Autopilot.createState();
+  const plane = makePlane();
+  plane.pos.z = 350;
+  const ring = { id: 1, center: { x: 0, y: 150, z: 400 }, heading: 0, radius: 18, passed: false };
+  // heading aligned with ring normal, same altitude, close to the point -> 120
+  plane.heading = 0;
+  let { controls, phase } = Autopilot.update(s, plane, ring, 0.016);
+  assert.strictEqual(phase, 'align');
+  assert.strictEqual(controls.speedTarget, 120, 'aligned align phase should hold 120');
+  // misaligned course -> capped at 60
+  plane.heading = 0.6;
+  ({ controls } = Autopilot.update(s, plane, ring, 0.016));
+  assert.strictEqual(controls.speedTarget, 60, 'misaligned align phase should cap at 60');
+});
+
+test('fly phase: altitude correction caps speed at 60 m/s', () => {
+  const s = Autopilot.createState();
+  const plane = makePlane();
+  plane.pos.y = 50; // needs a climb -> nudging
+  const ring = makeRing();
+  plane.speed = 110;
+  const { controls } = Autopilot.update(s, plane, ring, 0.016);
+  assert.strictEqual(controls.speedTarget, 60, 'altitude correction should cap speed at 60');
 });
 
 test('fly phase: gentle straight line when ring straight ahead', () => {

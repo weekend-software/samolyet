@@ -47,8 +47,8 @@ test('checkRingPass is false for a plane that never crosses', () => {
 
 test('ringScore increases with streak', () => {
   assert.strictEqual(ringScore(0), BASE_POINTS);
-  assert.strictEqual(ringScore(1), BASE_POINTS + STREAK_BONUS);
-  assert.strictEqual(ringScore(3), BASE_POINTS + 3 * STREAK_BONUS);
+  assert.strictEqual(ringScore(1), Math.round((BASE_POINTS + STREAK_BONUS) * 1.08));
+  assert.strictEqual(ringScore(3), Math.round((BASE_POINTS + 3 * STREAK_BONUS) * 1.24));
   assert.ok(ringScore(5) > ringScore(0));
 });
 
@@ -137,6 +137,25 @@ test('ringScore scales base+streak by the speed multiplier', () => {
   assert.strictEqual(ringScore(0, 300), 500);   // 300 m/s -> 500%
   assert.strictEqual(ringScore(0, 330), 1000);  // 330 m/s -> 1000%
   assert.strictEqual(ringScore(0, 30), 20);     // 30 m/s -> 20%
-  assert.strictEqual(ringScore(2, 60), 150);    // streak bonus unaffected by 60 m/s
+  assert.strictEqual(ringScore(2, 60), Math.round(150 * 1.16));    // 2-ring streak => x1.16 streak multiplier
   assert.strictEqual(ringScore(0), 100);        // no speed -> 100%
+});
+
+test('streakMultiplier: +8% per ring, caps at x5 at 50 in a row', () => {
+  const { streakMultiplier } = globalThis.Rings;
+  assert.strictEqual(streakMultiplier(0), 1);
+  assert.strictEqual(streakMultiplier(1), 1.08);
+  assert.strictEqual(streakMultiplier(25), 3.0);
+  assert.strictEqual(streakMultiplier(50), 5.0);
+  assert.strictEqual(streakMultiplier(100), 5.0, 'capped at x5');
+});
+
+test('ringScore applies streak multiplier on top of the speed multiplier', () => {
+  // streak 50 => x5, at 60 m/s => speed x1.0: (100 + 25*50) * 1.0 * 5 = 2250... wait 100+1250=1350*5=6750
+  const s50 = ringScore(50, 60);
+  assert.strictEqual(s50, Math.round((100 + 25 * 50) * 5.0));
+  // streak 0 -> x1 (no extra bonus)
+  assert.strictEqual(ringScore(0, 60), 100);
+  // high streak at low speed: (100 + 25*50) * 0.2 (30 m/s) * 5 = 1350 * 1 = 1350
+  assert.strictEqual(ringScore(50, 30), Math.round((100 + 25 * 50) * 0.2 * 5.0));
 });

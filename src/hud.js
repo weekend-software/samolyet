@@ -8,18 +8,26 @@
     var score = el('hud-score');
     if (score) score.textContent = state.score;
     var mult = el('hud-multiplier');
+    var R = globalThis.Rings;
+    var streakMult = 1;
+    if (R && typeof R.streakMultiplier === 'function') {
+      streakMult = R.streakMultiplier(state.streak);
+    }
     if (mult) {
-      var R = globalThis.Rings;
-      var m = (R && typeof R.speedMultiplier === 'function')
+      var speedMult = (R && typeof R.speedMultiplier === 'function')
         ? R.speedMultiplier(state.speed)
-        : (state.lastMultiplier != null ? state.lastMultiplier : 1);
+        : (state.lastSpeedMultiplier != null ? state.lastSpeedMultiplier : 1);
+      var m = speedMult * streakMult;
       mult.textContent = '×' + (Math.round(m * 10) / 10).toFixed(1);
       mult.style.color = m >= 5 ? '#ff8a5c' : (m >= 2 ? '#ffd479' : '#9fd4ff');
     }
     var rings = el('hud-rings');
     if (rings) rings.textContent = 'Rings: ' + state.ringsPassed;
     var streak = el('hud-streak');
-    if (streak) streak.textContent = 'Streak: ' + state.streak;
+    if (streak) {
+      var sm = Math.round(streakMult * 10) / 10;
+      streak.textContent = 'Streak: ' + state.streak + ' (×' + sm.toFixed(1) + ')';
+    }
 
     // Altimeter
     var alt = el('hud-alt');

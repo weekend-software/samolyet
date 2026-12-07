@@ -12,6 +12,10 @@
     { speed: 300, factor: 5.0 },
     { speed: 330, factor: 10.0 }
   ];
+  // Streak multiplier: +8% per ring in the current streak, capped at x5
+  // (perfect 50-ring streak => x5). Additional to the speed multiplier.
+  const STREAK_STEP = 0.08;
+  const STREAK_MAX_MULT = 5.0;
 
   function createRing(id, center, heading) {
     return {
@@ -94,9 +98,14 @@
     return 1;
   }
 
+  function streakMultiplier(streak) {
+    if (streak == null || !isFinite(streak) || streak <= 0) return 1;
+    return Math.min(STREAK_MAX_MULT, 1 + streak * STREAK_STEP);
+  }
+
   function ringScore(streak, speed) {
     const base = BASE_POINTS + STREAK_BONUS * Math.max(0, streak);
-    return Math.round(base * speedMultiplier(speed));
+    return Math.round(base * speedMultiplier(speed) * streakMultiplier(streak));
   }
 
   function createRingSet(startPos, heading) {
@@ -124,7 +133,10 @@
     checkRingPass: checkRingPass,
     ringScore: ringScore,
     speedMultiplier: speedMultiplier,
+    streakMultiplier: streakMultiplier,
     SPEED_FACTORS: SPEED_FACTORS,
+    STREAK_STEP: STREAK_STEP,
+    STREAK_MAX_MULT: STREAK_MAX_MULT,
     createRingSet: createRingSet,
     advanceRing: advanceRing,
     bearingTo: bearingTo,

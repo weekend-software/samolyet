@@ -1,15 +1,20 @@
 // Pure autopilot logic — no Three.js dependency.
-// The autopilot holds the plane at 60 m/s and flies it to a point
+// The autopilot holds the plane at 60 m/s, then flies it to a point
 // APPROACH_DIST meters before the ring, then nudges (full-intensity, never
 // decaying) so the plane enters the ring perpendicular to its plane
-// (heading aligned with the ring normal). If the approach point is missed,
-// it keeps trying to hit the ring with the same full-intensity corrections.
+// (heading aligned with the ring normal). Speed is held at MAX_FAST_SPEED
+// (120 m/s) while the course is already aligned; whenever the plane is being
+// nudged (heading/altitude correction) the speed is reduced back to
+// SPEED_TARGET (60 m/s). If the approach point is missed, the same logic
+// keeps trying to hit the ring.
 // When the plane passes the ring's plane without entering the hole, it runs
 // an "overshoot recovery": straight 5s, wide 180° turn, straight until
 // ≥10s on the correct side, then a second 180° turn back toward the ring.
 (function () {
   const STICK = 1.0;           // steering intensity (100%)
-  const SPEED_TARGET = 60;     // m/s
+  const SPEED_TARGET = 60;     // m/s (floor / nudging speed)
+  const MAX_FAST_SPEED = 120;  // m/s (hold when course is aligned)
+  const ALIGN_SPEED_DEADZONE_DEG = 8; // alignment tolerance for fast speed
   const APPROACH_DIST = 50;    // meters before ring plane: target approach point
   const ALIGN_ENTER_DIST = 25; // distance to approach point that switches to align
   const ALIGN_DEADZONE_DEG = 2;
@@ -90,6 +95,13 @@
     return 0;
   }
 
+  // Speed target used while chasing the ring. Full 120 m/s hold while the
+  // course is aligned; 60 m/s whenever a correction is needed.
+  function speedTargetFor(hdgErrDeg, dy) {
+    const aligned = Math.abs(hdgErrDeg) <= ALIGN_SPEED_DEADZONE_DEG && Math.abs(dy) <= ALIGN_DY_DEADZONE;
+    return aligned ? MAX_FAST_SPEED : SPEED_TARGET;
+  }
+
   function emptyControls() {
     return { pitch: 0, roll: 0, speed: 0 };
   }
@@ -116,7 +128,7 @@
         controls = {
           pitch: fullIntensity(dy, ALIGN_DY_DEADZONE),
           roll: fullIntensity(headingErr, ALIGN_DEADZONE_DEG),
-          speed: speedHoldControls(plane)
+          speedTarget: speedTargetFor(headingErr, dy)
         };
       } else {
         // Steer toward the 50m-before-ring point with full intensity.
@@ -127,7 +139,7 @@
         controls = {
           pitch: fullIntensity(dy, ALIGN_DY_DEADZONE),
           roll: fullIntensity(bearingDeg, ALIGN_DEADZONE_DEG),
-          speed: speedHoldControls(plane)
+          speedTarget: speedTargetFor(bearingDeg, dy)
         };
         // Miss: crossed the ring's plane toward the wrong side without a pass.
         if (state.lastSigned != null && state.lastSigned < 0 && signed >= 0) {
@@ -143,7 +155,7 @@
       controls = {
         pitch: fullIntensity(dy, ALIGN_DY_DEADZONE),
         roll: fullIntensity(headingErr, ALIGN_DEADZONE_DEG),
-        speed: speedHoldControls(plane)
+        speedTarget: speedTargetFor(headingErr, dy)
       };
       // Crossed the ring's plane: either it passes (game advances the ring
       // and calls reset) or it missed — recover.
@@ -196,6 +208,7 @@
   globalThis.Autopilot = {
     STICK,
     SPEED_TARGET,
+    MAX_FAST_SPEED,
     APPROACH_DIST,
     STRAIGHT_SECONDS,
     CORRECT_SIDE_SECONDS,

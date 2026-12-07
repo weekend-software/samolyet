@@ -46,9 +46,13 @@
     state.pitch = approach(state.pitch, pitchTarget, rate);
     state.roll = approach(state.roll, rollTarget, rate);
     state.heading += state.roll * TURN_RATE * dt;
-    // speed control: I increases toward MAX, K decreases toward MIN, neither
-    // falls back to CRUISE
-    if (controls.speed > 0) {
+    // speed control: an explicit speedTarget (e.g. from the autopilot) is
+    // approached smoothly. Otherwise I increases toward MAX, K decreases
+    // toward MIN, neither falls back to CRUISE
+    if (controls.speedTarget != null && isFinite(controls.speedTarget)) {
+      var target = Math.max(MIN_SPEED, Math.min(MAX_SPEED, controls.speedTarget));
+      state.speed = approach(state.speed, target, 2.5 * dt);
+    } else if (controls.speed > 0) {
       const remaining = MAX_SPEED - state.speed;
       if (remaining > 0) {
         const gainRate = SPEED_GAIN_RATE * Math.sqrt(remaining);

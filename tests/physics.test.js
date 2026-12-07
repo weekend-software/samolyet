@@ -163,3 +163,21 @@ test('no slow drop at speed >= 60 m/s', () => {
   for (let i = 0; i < 10; i++) updatePlane(s, { pitch: 0, roll: 0, speed: 0 }, 0.1);
   assert.ok(Math.abs(s.pos.y - before) < 1e-6, `altitude should not drop at 60 m/s, got ${s.pos.y - before}`);
 });
+
+test('speedTarget controls approach a target speed smoothly', () => {
+  const s = createPlane({ speed: 60 });
+  updatePlane(s, { pitch: 0, roll: 0, speedTarget: 120 }, 0.1);
+  assert.ok(s.speed > 60 && s.speed <= 120, `should approach 120, got ${s.speed}`);
+  for (let i = 0; i < 200; i++) updatePlane(s, { pitch: 0, roll: 0, speedTarget: 120 }, 0.1);
+  assert.ok(Math.abs(s.speed - 120) < 0.5, `should settle at ~120, got ${s.speed}`);
+  updatePlane(s, { pitch: 0, roll: 0, speedTarget: 60 }, 0.1);
+  assert.ok(s.speed < 120, `should slow toward 60, got ${s.speed}`);
+});
+
+test('speedTarget is clamped between MIN and MAX', () => {
+  const s = createPlane({ speed: 60 });
+  for (let i = 0; i < 200; i++) updatePlane(s, { pitch: 0, roll: 0, speedTarget: 500 }, 0.1);
+  assert.ok(s.speed <= MAX_SPEED, `should not exceed MAX, got ${s.speed}`);
+  for (let i = 0; i < 200; i++) updatePlane(s, { pitch: 0, roll: 0, speedTarget: 0 }, 0.1);
+  assert.ok(s.speed >= MIN_SPEED, `should not drop below MIN, got ${s.speed}`);
+});

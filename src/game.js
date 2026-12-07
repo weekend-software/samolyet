@@ -873,9 +873,12 @@
     if (ring && Rings.checkRingPass(prevPos, plane.pos, ring)) {
       state.streak++;
       var speedMult = Rings.speedMultiplier(plane.speed);
+      var streakMult = Rings.streakMultiplier(state.streak);
       var pts = Rings.ringScore(state.streak, plane.speed);
       state.score += pts;
-      state.lastMultiplier = speedMult;
+      state.lastMultiplier = speedMult * streakMult;
+      state.lastSpeedMultiplier = speedMult;
+      state.lastStreakMultiplier = streakMult;
       state.lastPoints = pts;
       state.ringsPassed++;
       // Reward: +20% of the current stamina bar and a victory chime.
@@ -883,6 +886,15 @@
       if (Sound.isReady()) Sound.playDingDong();
       Rings.advanceRing(ringSet, Math.random);
       if (autopilot) Autopilot.reset(autopilot);
+    } else if (ring) {
+      // Missed the ring: crossed the plane without entering the hole.
+      // Streak and streak multiplier are reset.
+      var sn = { x: Math.sin(ring.heading), z: Math.cos(ring.heading) };
+      var prevSigned = (prevPos.x - ring.center.x) * sn.x + (prevPos.z - ring.center.z) * sn.z;
+      var curSigned = (plane.pos.x - ring.center.x) * sn.x + (plane.pos.z - ring.center.z) * sn.z;
+      if (prevSigned < 0 && curSigned >= 0) {
+        state.streak = 0;
+      }
     }
 
     if (plane.pos.y <= 2 && !state.crashed) {
