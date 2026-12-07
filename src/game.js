@@ -225,31 +225,112 @@
       antenna.position.set(0, 0.9, 3.75);
       group.add(antenna);
     } else if (type === 'fighter') {
-      // military fighter — angular, twin tail fins
-      var fuselage = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.3, 9), mat);
+      // mig-29 — twin-tail delta fighter: side intakes, rear nozzle, wingtip rails
+      // accent material is light glass for the canopy and nose headlight
+      var accent = new THREE.MeshLambertMaterial({ color: 0xd9e2ec, flatShading: true });
+
+      // fuselage + nose cone + pitot probe
+      var fuselage = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.0, 9), mat);
       group.add(fuselage);
-      var nose = new THREE.Mesh(new THREE.ConeGeometry(0.85, 3.4, 4), mat);
+      var nose = new THREE.Mesh(new THREE.ConeGeometry(0.75, 3.0, 4), mat);
       nose.rotation.x = Math.PI / 2;
-      nose.position.set(0, 0, 6.2);
+      nose.position.set(0, 0.02, 5.95);
       group.add(nose);
-      var wing = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.25, 2.4), mat);
-      wing.position.set(0, 0, 0.8);
-      group.add(wing);
-      var tail = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.25, 1.7), dark);
-      tail.position.set(0, 0.4, -4.4);
-      group.add(tail);
-      var fin1 = new THREE.Mesh(new THREE.BoxGeometry(0.25, 1.8, 1.3), dark);
-      fin1.position.set(-1.6, 1.1, -4.2);
-      fin1.rotation.z = 0.5;
-      group.add(fin1);
-      var fin2 = new THREE.Mesh(new THREE.BoxGeometry(0.25, 1.8, 1.3), dark);
-      fin2.position.set(1.6, 1.1, -4.2);
-      fin2.rotation.z = -0.5;
-      group.add(fin2);
-      var vstab = new THREE.Mesh(new THREE.BoxGeometry(0.25, 2.2, 1.5), dark);
-      vstab.position.set(0, 1.4, -4.4);
-      group.add(vstab);
+      var pitot = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1.1, 6), dark);
+      pitot.rotation.x = Math.PI / 2;
+      pitot.position.set(0, 0.02, 7.85);
+      group.add(pitot);
+
+      // canopy + frame + spine fairing
+      var canopyFrame = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.22, 1.5), dark);
+      canopyFrame.position.set(0, 0.56, 1.2);
+      group.add(canopyFrame);
+      var canopy = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.5, 2.2), accent);
+      canopy.position.set(0, 0.68, 1.35);
+      group.add(canopy);
+      var spine = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.34, 3.8), dark);
+      spine.position.set(0, 0.58, -1.95);
+      group.add(spine);
+
+      // delta wings, swept back toward the tips
+      var leftWing = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.22, 2.6), mat);
+      leftWing.position.set(-2.3, -0.12, -1.1);
+      leftWing.rotation.y = -0.5;
+      group.add(leftWing);
+      var rightWing = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.22, 2.6), mat);
+      rightWing.position.set(2.3, -0.12, -1.1);
+      rightWing.rotation.y = 0.5;
+      group.add(rightWing);
+
+      // side air intakes + rims
+      var leftIntake = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.5, 2.6), dark);
+      leftIntake.position.set(-0.82, -0.32, 2.1);
+      group.add(leftIntake);
+      var rightIntake = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.5, 2.6), dark);
+      rightIntake.position.set(0.82, -0.32, 2.1);
+      group.add(rightIntake);
+      var leftLip = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.56, 0.3), mat);
+      leftLip.position.set(-0.82, -0.32, 3.45);
+      group.add(leftLip);
+      var rightLip = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.56, 0.3), mat);
+      rightLip.position.set(0.82, -0.32, 3.45);
+      group.add(rightLip);
+
+      // wingtip rail/missile boxes
+      var leftRail = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.3, 1.35), dark);
+      leftRail.position.set(-4.32, -0.12, -2.2);
+      leftRail.rotation.y = -0.5;
+      group.add(leftRail);
+      var rightRail = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.3, 1.35), dark);
+      rightRail.position.set(4.32, -0.12, -2.2);
+      rightRail.rotation.y = 0.5;
+      group.add(rightRail);
+
+      // twin vertical tails splayed outward
+      var leftTail = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.75, 1.5), dark);
+      leftTail.position.set(-1.3, 1.0, -3.3);
+      leftTail.rotation.z = 0.28;
+      group.add(leftTail);
+      var rightTail = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.75, 1.5), dark);
+      rightTail.position.set(1.3, 1.0, -3.3);
+      rightTail.rotation.z = -0.28;
+      group.add(rightTail);
+
+      // horizontal stabilizer + elevator
+      var stabilizer = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.2, 1.35), dark);
+      stabilizer.position.set(0, 0.2, -4.35);
+      group.add(stabilizer);
+      var elevator = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.14, 0.6), dark);
+      elevator.position.set(0, 0.05, -5.05);
+      group.add(elevator);
+
+      // tail cone + rear engine nozzle
+      var tailCone = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.26, 1.7, 8), mat);
+      tailCone.rotation.x = Math.PI / 2;
+      tailCone.position.set(0, 0, -5.25);
+      group.add(tailCone);
+      var nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.22, 0.9, 8), dark);
+      nozzle.rotation.x = Math.PI / 2;
+      nozzle.position.set(0, 0, -6.3);
+      group.add(nozzle);
+
+      // belly fairing + chin headlight box
+      var belly = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.4, 3.6), mat);
+      belly.position.set(0, -0.58, 0.7);
+      group.add(belly);
+      var headlight = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.28, 0.55), accent);
+      headlight.position.set(0, -0.6, 4.3);
+      group.add(headlight);
+
+      // antennas — nose spike + rear whip
+      var antenna = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.55, 0.07), dark);
+      antenna.position.set(0, 0.72, 3.25);
+      group.add(antenna);
+      var rearAntenna = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.8, 0.08), dark);
+      rearAntenna.position.set(0, 0.85, -3.2);
+      group.add(rearAntenna);
     } else {
+
       // gulfstream g650er — long narrow wing, twin engines, low-profile cabin
       // the one accent material is light glass for the canopy and headlights
       var accent = new THREE.MeshLambertMaterial({ color: 0xd9e2ec, flatShading: true });
