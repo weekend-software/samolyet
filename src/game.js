@@ -873,6 +873,9 @@
       state.streak++;
       state.score += Rings.ringScore(state.streak);
       state.ringsPassed++;
+      // Reward: +20% of the current stamina bar and a victory chime.
+      Fatigue.restoreStamina(fatigue, 20);
+      if (Sound.isReady()) Sound.playDingDong();
       Rings.advanceRing(ringSet, Math.random);
     }
 

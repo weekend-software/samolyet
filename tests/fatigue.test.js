@@ -68,3 +68,18 @@ test('FATIGUE_DURATION is 120s and WARN_PCT is 25', () => {
   assert.strictEqual(FATIGUE_DURATION, 120);
   assert.strictEqual(WARN_PCT, 25);
 });
+
+test('restoreStamina adds the percentage and caps at 100', () => {
+  const s = createFatigueState();
+  s.energy = 60;
+  Fatigue.restoreStamina(s, 20);
+  assert.strictEqual(s.energy, 80);
+  Fatigue.restoreStamina(s, 30);
+  assert.strictEqual(s.energy, 100, 'should cap at 100');
+});
+
+test('restoreStamina on full stamina stays at 100', () => {
+  const s = createFatigueState();
+  Fatigue.restoreStamina(s, 20);
+  assert.strictEqual(s.energy, 100);
+});

@@ -74,6 +74,27 @@
     osc.stop(t + 0.7);
   }
 
+  // A bright two-tone "ding-dong" victory chime.
+  function playDingDong() {
+    if (!enabled) return;
+    var now = ctx.currentTime;
+    var notes = [880, 659];
+    for (var i = 0; i < 2; i++) {
+      var t = now + i * 0.18;
+      var osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(notes[i], t);
+      var g = ctx.createGain();
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(0.10, t + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.32);
+    }
+  }
+
   // One short gull scream: a squeal that slides down, band-passed so it reads
   // as a bird rather than a raw oscillator.
   function scheduleGullCry(start, volume) {
@@ -192,6 +213,7 @@
     playGull: playGull,
     playThunder: playThunder,
     playHorn: playHorn,
+    playDingDong: playDingDong,
     suspend: suspend,
     resume: resume,
     isReady: function () { return enabled; }

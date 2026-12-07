@@ -28,6 +28,13 @@
     return transitions;
   }
 
+  // Add `percent` points of the 0..100 scale to the current energy, capped at
+  // full. Used when passing a ring to reward the pilot.
+  function restoreStamina(state, percent) {
+    const gain = (percent / 100) * START_ENERGY;
+    state.energy = Math.min(START_ENERGY, state.energy + gain);
+  }
+
   function resetFatigue(state) {
     state.energy = START_ENERGY;
     state.warned = false;
@@ -40,6 +47,7 @@
     START_ENERGY: START_ENERGY,
     createFatigueState: createFatigueState,
     updateFatigue: updateFatigue,
-    resetFatigue: resetFatigue
+    resetFatigue: resetFatigue,
+    restoreStamina: restoreStamina
   };
 })();
