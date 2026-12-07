@@ -1,6 +1,6 @@
 // Pure pilot fatigue logic — no DOM dependency.
 // Tracks the pilot's stamina/energy, which depletes steadily over the session
-// and drives the fatigue overlay (dimming) and pass-out (at 0%) behaviours.
+// and drives the fatigue curtains and pass-out (at 0%) behaviours.
 (function () {
   // Energy is 100 (fresh) down to 0 (exhausted). It depletes linearly and is
   // fully spent after FATIGUE_DURATION seconds.

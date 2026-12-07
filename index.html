@@ -72,8 +72,10 @@
     #fatigue-meter .fatigue-warn { position: absolute; left: -3px; right: -3px; height: 2px; bottom: 25%; background: #ffd700; box-shadow: 0 0 6px #ffd700; opacity: 0.85; }
     #fatigue-meter .fatigue-val { font-family: 'Courier New', monospace; font-size: 13px; color: #e2e8f0; font-weight: 700; margin-top: 6px; }
 
-    /* Full-screen darkness overlay — fatigue dim and pass-out dim. */
-    #fatigue-overlay { position: fixed; inset: 0; z-index: 15; pointer-events: none; background: #000; opacity: 0; }
+    /* Fatigue curtains — eyelid-like blinds that close in from top and bottom. */
+    .fatigue-curtain { position: fixed; left: -5%; right: -5%; height: 0; background: #000; z-index: 15; pointer-events: none; filter: blur(10px); transition: height 0.3s linear; }
+    #fatigue-curtain-top { top: -12px; clip-path: polygon(0 0, 100% 0, 100% 65%, 82% 50%, 50% 20%, 18% 50%, 0 65%); }
+    #fatigue-curtain-bottom { bottom: -12px; clip-path: polygon(0 100%, 100% 100%, 100% 35%, 82% 50%, 50% 80%, 18% 50%, 0 35%); }
     #storm-flash { position: fixed; inset: 0; z-index: 9; pointer-events: none; background: #fff; opacity: 0; transition: opacity 0.14s linear; }
 
     /* Crash message */
@@ -123,7 +125,8 @@
 <body>
   <canvas id="c"></canvas>
   <div id="storm-flash"></div>
-  <div id="fatigue-overlay"></div>
+  <div id="fatigue-curtain-top" class="fatigue-curtain"></div>
+  <div id="fatigue-curtain-bottom" class="fatigue-curtain"></div>
   <div id="hud">
     <div id="fatigue-meter">
       <div class="fatigue-label">Pilot</div>

@@ -64,14 +64,17 @@
     return Math.sign(v) * STICK;
   }
 
-  function createState() {
+  function createState(opts) {
+    opts = opts || {};
     return {
       enabled: true,
       phase: 'fly',
       phaseTime: 0,
       lastSigned: null,
       correctSideAt: null,
-      turnStartHeading: 0
+      turnStartHeading: 0,
+      speedTarget: opts.speedTarget != null ? opts.speedTarget : SPEED_TARGET,
+      maxFastSpeed: opts.maxFastSpeed != null ? opts.maxFastSpeed : MAX_FAST_SPEED
     };
   }
 
@@ -89,17 +92,18 @@
     return state;
   }
 
-  function speedHoldControls(plane) {
-    if (plane.speed > 70) return -1;
-    if (plane.speed < 50) return 1;
+  function speedHoldControls(plane, target) {
+    target = target != null ? target : SPEED_TARGET;
+    if (plane.speed > target + 10) return -1;
+    if (plane.speed < target - 10) return 1;
     return 0;
   }
 
   // Speed target used while chasing the ring. Full 120 m/s hold while the
   // course is aligned; 60 m/s whenever a correction is needed.
-  function speedTargetFor(hdgErrDeg, dy) {
+  function speedTargetFor(state, hdgErrDeg, dy) {
     const aligned = Math.abs(hdgErrDeg) <= ALIGN_SPEED_DEADZONE_DEG && Math.abs(dy) <= ALIGN_DY_DEADZONE;
-    return aligned ? MAX_FAST_SPEED : SPEED_TARGET;
+    return aligned ? state.maxFastSpeed : state.speedTarget;
   }
 
   function emptyControls() {
@@ -128,7 +132,7 @@
         controls = {
           pitch: fullIntensity(dy, ALIGN_DY_DEADZONE),
           roll: fullIntensity(headingErr, ALIGN_DEADZONE_DEG),
-          speedTarget: speedTargetFor(headingErr, dy)
+          speedTarget: speedTargetFor(state, headingErr, dy)
         };
       } else {
         // Steer toward the 50m-before-ring point with full intensity.
@@ -139,13 +143,13 @@
         controls = {
           pitch: fullIntensity(dy, ALIGN_DY_DEADZONE),
           roll: fullIntensity(bearingDeg, ALIGN_DEADZONE_DEG),
-          speedTarget: speedTargetFor(bearingDeg, dy)
+          speedTarget: speedTargetFor(state, bearingDeg, dy)
         };
         // Miss: crossed the ring's plane toward the wrong side without a pass.
         if (state.lastSigned != null && state.lastSigned < 0 && signed >= 0) {
           state.phase = 'straight';
           state.phaseTime = 0;
-          controls = { pitch: 0, roll: 0, speed: speedHoldControls(plane) };
+          controls = { pitch: 0, roll: 0, speed: speedHoldControls(plane, state.speedTarget) };
         }
       }
     } else if (phase === 'align') {
@@ -155,17 +159,17 @@
       controls = {
         pitch: fullIntensity(dy, ALIGN_DY_DEADZONE),
         roll: fullIntensity(headingErr, ALIGN_DEADZONE_DEG),
-        speedTarget: speedTargetFor(headingErr, dy)
+        speedTarget: speedTargetFor(state, headingErr, dy)
       };
       // Crossed the ring's plane: either it passes (game advances the ring
       // and calls reset) or it missed — recover.
       if (state.lastSigned != null && state.lastSigned < 0 && signed >= 0) {
         state.phase = 'straight';
         state.phaseTime = 0;
-        controls = { pitch: 0, roll: 0, speed: speedHoldControls(plane) };
+        controls = { pitch: 0, roll: 0, speed: speedHoldControls(plane, state.speedTarget) };
       }
     } else if (phase === 'straight') {
-      controls = { pitch: 0, roll: 0, speed: speedHoldControls(plane) };
+      controls = { pitch: 0, roll: 0, speed: speedHoldControls(plane, state.speedTarget) };
       if (state.phaseTime >= STRAIGHT_SECONDS) {
         state.phase = 'turn-1';
         state.phaseTime = 0;
@@ -183,12 +187,12 @@
           state.phaseTime = 0;
           state.lastSigned = null;
         }
-        controls = { pitch: 0, roll: 0, speed: speedHoldControls(plane) };
+        controls = { pitch: 0, roll: 0, speed: speedHoldControls(plane, state.speedTarget) };
       } else {
-        controls = { pitch: 0, roll: 0.8, speed: speedHoldControls(plane) };
+        controls = { pitch: 0, roll: 0.8, speed: speedHoldControls(plane, state.speedTarget) };
       }
     } else if (phase === 'return-straight') {
-      controls = { pitch: 0, roll: 0, speed: speedHoldControls(plane) };
+      controls = { pitch: 0, roll: 0, speed: speedHoldControls(plane, state.speedTarget) };
       if (signed < 0 && state.correctSideAt == null) {
         state.correctSideAt = state.phaseTime;
       }

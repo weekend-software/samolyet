@@ -18,7 +18,8 @@
   var autopilot = null;       // pure autopilot state (see Autopilot)
   var U_TURN_DURATION = 0.7;
   var fatigue = null;      // Fatigue state { energy, warned }
-  var overlay = null;      // fatigue overlay element
+  var fatigueCurtainTop = null;   // top fatigue curtain element
+  var fatigueCurtainBottom = null; // bottom fatigue curtain element
   var gullFlocks = {};     // sea chunk key -> { flock, group, parts }
   var gullTime = 0;        // seconds, drives gull orbits + wing flap
   var shipFlocks = {};     // sea chunk key -> { ships, parts, group, nextSoundSec }
@@ -887,11 +888,10 @@
     camera.position.z += (Math.random() - 0.5) * mag;
   }
 
-  // Dim / restore the full-screen overlay smoothly to a target opacity.
-  function setOverlay(target, duration) {
-    if (!overlay) return;
-    overlay.style.transition = 'opacity ' + duration + 's linear';
-    overlay.style.opacity = String(target);
+  // Grow / shrink the fatigue curtains smoothly.
+  function setCurtains(height) {
+    if (fatigueCurtainTop) fatigueCurtainTop.style.height = height + '%';
+    if (fatigueCurtainBottom) fatigueCurtainBottom.style.height = height + '%';
   }
 
   // A lightning flash across the whole screen.
@@ -1020,11 +1020,12 @@
       controls = Input.getControls(inputState);
     }
     if (exhausted) {
-      // Passed out: no response to input. Level the wings, bleed off speed to
-      // the minimum and settle into a gentle stall descent.
+      // Passed out: no response to input. Spiral dive — nose down, wing held
+      // at a bank, speed bleeds off to the minimum. The bank keeps the heading
+      // turning, so the plane descends in a corkscrew.
       uTurn = null;
       if (autopilot) Autopilot.reset(autopilot);
-      var outControls = { pitch: -0.08, roll: 0, speed: -1 };
+      var outControls = { pitch: -0.95, roll: 0.8, speed: -1, freeFall: true };
       plane = Physics.updatePlane(plane, outControls, dt);
     } else if (uTurn) {
       // near-instant U-turn: roll out and back while heading swings 180 degrees
@@ -1076,20 +1077,19 @@
     }
 
     // --- Pilot fatigue + engine audio ---
-    Fatigue.updateFatigue(fatigue, dt);
+    // The plain jet spends stamina 50% slower; other planes at full rate.
+    Fatigue.updateFatigue(fatigue, dt * (selectedType === 'jet' ? 0.5 : 1.0));
     state.fatigue = fatigue.energy;
     state.autopilotEnabled = !!(autopilot && autopilot.enabled);
     // Engine hum pitch follows speed (rises on throttle, falls when slowing).
     Sound.setEngineSpeed((plane.speed - Physics.MIN_SPEED) / (Physics.MAX_SPEED - Physics.MIN_SPEED));
 
-    // --- Pilot fatigue overlay ---
-    // Smooth dim: 0% at 50% energy, 75% at 25%, held at 75% below that
-    // (and through the pass-out at 0%).
+    // --- Pilot fatigue curtains ---
+    // At 50% energy the eyelid curtains start; at 25% they leave 50% of the
+    // screen visible (25% each); at 0% they cover 75% (37.5% each).
     var energy = fatigue.energy;
-    var dim = 0;
-    if (energy <= 25) dim = 0.75;
-    else if (energy < 50) dim = (50 - energy) / 25 * 0.75;
-    setOverlay(dim, 0.3);
+    var curtainH = Math.max(0, Math.min(37.5, (50 - energy) / 25 * 25));
+    setCurtains(curtainH);
 
     // radio communications notifications
     if (state.notification) {
@@ -1249,12 +1249,18 @@
       var canvas = document.getElementById('c');
       initScene(canvas);
     }
-    plane = Physics.createPlane({ pos: { x: START.x, y: START.y, z: START.z } });
+    plane = Physics.createPlane({ pos: { x: START.x, y: START.y, z: START.z }, type: selectedType });
     inputState = Input.createInputState();
     ringSet = Rings.createRingSet({ x: START.x, y: START.y, z: START.z });
     fatigue = Fatigue.createFatigueState();
-    autopilot = Autopilot.createState();
-    overlay = document.getElementById('fatigue-overlay');
+    // Autopilot speed profile per plane type: fighter holds faster speeds,
+    // everyone else at the classic 60/120.
+    var autoProfile = selectedType === 'fighter'
+      ? { speedTarget: 90, maxFastSpeed: 180 }
+      : { speedTarget: 60, maxFastSpeed: 120 };
+    autopilot = Autopilot.createState(autoProfile);
+    fatigueCurtainTop = document.getElementById('fatigue-curtain-top');
+    fatigueCurtainBottom = document.getElementById('fatigue-curtain-bottom');
     // Audio must start from a user gesture; prime it here.
     Sound.init();
     loadTopScore();
