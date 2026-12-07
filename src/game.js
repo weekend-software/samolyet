@@ -157,18 +157,18 @@
       var wing = new THREE.Mesh(new THREE.BoxGeometry(14, 0.3, 2.1), mat);
       wing.position.set(0, 1.85, 0.3);
       group.add(wing);
-      var strutGeo = new THREE.BoxGeometry(0.18, 1.1, 0.18);
+      var strutGeo = new THREE.BoxGeometry(0.18, 1.15, 0.18);
       var strut1 = new THREE.Mesh(strutGeo, dark);
-      strut1.position.set(-2.3, 1.15, 0.3);
+      strut1.position.set(-0.7, 1.225, 0.9);
       group.add(strut1);
       var strut2 = new THREE.Mesh(strutGeo, dark);
-      strut2.position.set(2.3, 1.15, 0.3);
+      strut2.position.set(0.7, 1.225, 0.9);
       group.add(strut2);
       var strut3 = new THREE.Mesh(strutGeo, dark);
-      strut3.position.set(-4.8, 1.15, 0.3);
+      strut3.position.set(-0.7, 1.225, -0.3);
       group.add(strut3);
       var strut4 = new THREE.Mesh(strutGeo, dark);
-      strut4.position.set(4.8, 1.15, 0.3);
+      strut4.position.set(0.7, 1.225, -0.3);
       group.add(strut4);
 
       // horizontal + vertical stabilizer
