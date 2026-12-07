@@ -32,6 +32,11 @@
   function update(state) {
     if (!state) return;
     // GPS device (score / rings / streak)
+    var top = el('hud-top');
+    if (top) {
+      var ts = state.topScore || { score: 0, streak: 0 };
+      top.textContent = 'TOP: ' + ts.score + ' · Streak: ' + ts.streak;
+    }
     var score = el('hud-score');
     if (score) score.textContent = state.score;
     var mult = el('hud-multiplier');

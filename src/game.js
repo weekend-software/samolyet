@@ -41,6 +41,43 @@
   var menuAnimId = null;
   var menuPlanes = [];
   var menuTime = 0;
+  // Top score (best run), persisted in the browser's localStorage.
+  var topScore = { score: 0, streak: 0 };
+
+  function loadTopScore() {
+    try {
+      var raw = localStorage.getItem('samolyet.topScore');
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        topScore = {
+          score: Math.max(0, parseInt(parsed.score, 10) || 0),
+          streak: Math.max(0, parseInt(parsed.streak, 10) || 0)
+        };
+      }
+    } catch (e) {
+      topScore = { score: 0, streak: 0 };
+    }
+    if (state) state.topScore = topScore;
+  }
+
+  function saveTopScore() {
+    try {
+      localStorage.setItem('samolyet.topScore', JSON.stringify(topScore));
+    } catch (e) { /* storage unavailable — keep in memory */ }
+  }
+
+  // Record the current run's score/streak if they beat the stored best.
+  // Called when the streak is about to be lost (crash or ring miss).
+  function recordTopScore() {
+    var changed = false;
+    if (state.score > topScore.score) { topScore.score = state.score; changed = true; }
+    if (state.streak > topScore.streak) { topScore.streak = state.streak; changed = true; }
+    if (changed) {
+      state.topScore = topScore;
+      saveTopScore();
+    }
+  }
+
   var state = {
     score: 0,
     ringsPassed: 0,
@@ -1019,12 +1056,14 @@
       var prevSigned = (prevPos.x - ring.center.x) * sn.x + (prevPos.z - ring.center.z) * sn.z;
       var curSigned = (plane.pos.x - ring.center.x) * sn.x + (plane.pos.z - ring.center.z) * sn.z;
       if (prevSigned < 0 && curSigned >= 0) {
+        recordTopScore();
         state.streak = 0;
       }
     }
 
     if (plane.pos.y <= 2 && !state.crashed) {
       state.crashed = true;
+      recordTopScore();
       state.streak = 0;
       plane.pos.y = 150;
       plane.pitch = 0;
@@ -1218,6 +1257,7 @@
     overlay = document.getElementById('fatigue-overlay');
     // Audio must start from a user gesture; prime it here.
     Sound.init();
+    loadTopScore();
     planeMesh = buildPlane(selectedType, selectedColor);
     scene.add(planeMesh);
     initParticles();
