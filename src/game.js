@@ -872,7 +872,11 @@
 
     if (ring && Rings.checkRingPass(prevPos, plane.pos, ring)) {
       state.streak++;
-      state.score += Rings.ringScore(state.streak);
+      var speedMult = Rings.speedMultiplier(plane.speed);
+      var pts = Rings.ringScore(state.streak, plane.speed);
+      state.score += pts;
+      state.lastMultiplier = speedMult;
+      state.lastPoints = pts;
       state.ringsPassed++;
       // Reward: +20% of the current stamina bar and a victory chime.
       Fatigue.restoreStamina(fatigue, 20);

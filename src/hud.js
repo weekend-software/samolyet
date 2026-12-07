@@ -7,6 +7,15 @@
     // GPS device (score / rings / streak)
     var score = el('hud-score');
     if (score) score.textContent = state.score;
+    var mult = el('hud-multiplier');
+    if (mult) {
+      var R = globalThis.Rings;
+      var m = (R && typeof R.speedMultiplier === 'function')
+        ? R.speedMultiplier(state.speed)
+        : (state.lastMultiplier != null ? state.lastMultiplier : 1);
+      mult.textContent = '×' + (Math.round(m * 10) / 10).toFixed(1);
+      mult.style.color = m >= 5 ? '#ff8a5c' : (m >= 2 ? '#ffd479' : '#9fd4ff');
+    }
     var rings = el('hud-rings');
     if (rings) rings.textContent = 'Rings: ' + state.ringsPassed;
     var streak = el('hud-streak');

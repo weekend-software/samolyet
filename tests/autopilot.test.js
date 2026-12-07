@@ -172,3 +172,45 @@ test('disabled autopilot produces empty controls', () => {
   const { controls } = Autopilot.update(s, plane, makeRing(), 0.016);
   assert.deepStrictEqual(controls, { pitch: 0, roll: 0, speed: 0 });
 });
+
+test('fly phase switches to align phase near the 50m approach point', () => {
+  const s = Autopilot.createState();
+  const plane = makePlane();
+  plane.pos.z = 340; // 46m before the ring at z=400 (signed -50+ margin)
+  const ring = { id: 1, center: { x: 0, y: 150, z: 400 }, heading: 0, radius: 18, passed: false };
+  const { phase } = Autopilot.update(s, plane, ring, 0.016);
+  assert.strictEqual(phase, 'align');
+});
+
+test('align phase: full-intensity roll toward perpendicular heading', () => {
+  const s = Autopilot.createState();
+  const plane = makePlane();
+  plane.pos.z = 340;
+  plane.heading = 0.5;
+  const ring = { id: 1, center: { x: 0, y: 150, z: 400 }, heading: 0, radius: 18, passed: false };
+  const { controls, phase } = Autopilot.update(s, plane, ring, 0.016);
+  assert.strictEqual(phase, 'align');
+  assert.ok(Math.abs(controls.roll) > 0.99, `expected full-intensity roll, got ${controls.roll}`);
+});
+
+test('fly phase: steers toward the 50m approach point, not the ring center', () => {
+  const s = Autopilot.createState();
+  const plane = makePlane(); // at origin, heading 0
+  const ring = { id: 1, center: { x: 150, y: 150, z: 600 }, heading: 0, radius: 18, passed: false };
+  // approach point = (150, 150, 550); bearing to it is larger than to the center
+  const { controls } = Autopilot.update(s, plane, ring, 0.016);
+  // control roll is full-intensity (sign only) — cannot compare magnitudes, just direction
+  assert.ok(controls.roll > 0, `expected roll toward +x, got ${controls.roll}`);
+});
+
+test('align phase: no decaying intensity near the ring', () => {
+  const s = Autopilot.createState();
+  const plane = makePlane();
+  plane.pos.z = 375; // 25m before ring
+  plane.heading = 0.1; // almost aligned but not quite
+  const ring = { id: 1, center: { x: 0, y: 150, z: 400 }, heading: 0, radius: 18, passed: false };
+  const { controls, phase } = Autopilot.update(s, plane, ring, 0.016);
+  assert.strictEqual(phase, 'align');
+  // heading error ≈ 5.7° > deadzone → full intensity, not proportional
+  assert.strictEqual(controls.roll, -1, `expected full-intensity correction, got ${controls.roll}`);
+});

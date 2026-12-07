@@ -4,6 +4,14 @@
   const RING_THICKNESS = 1.5;
   const BASE_POINTS = 100;
   const STREAK_BONUS = 25;
+  // Speed multiplier anchors (m/s, factor): linear between them, clamped at the ends.
+  // 60 m/s -> 100%, 300 m/s -> 500%, 330 m/s -> 1000%, 30 m/s -> 20%.
+  const SPEED_FACTORS = [
+    { speed: 30, factor: 0.2 },
+    { speed: 60, factor: 1.0 },
+    { speed: 300, factor: 5.0 },
+    { speed: 330, factor: 10.0 }
+  ];
 
   function createRing(id, center, heading) {
     return {
@@ -71,8 +79,24 @@
     return false;
   }
 
-  function ringScore(streak) {
-    return BASE_POINTS + STREAK_BONUS * Math.max(0, streak);
+  function speedMultiplier(speed) {
+    if (speed == null || !isFinite(speed)) return 1;
+    if (speed <= SPEED_FACTORS[0].speed) return SPEED_FACTORS[0].factor;
+    if (speed >= SPEED_FACTORS[SPEED_FACTORS.length - 1].speed) return SPEED_FACTORS[SPEED_FACTORS.length - 1].factor;
+    for (let i = 0; i < SPEED_FACTORS.length - 1; i++) {
+      const a = SPEED_FACTORS[i];
+      const b = SPEED_FACTORS[i + 1];
+      if (speed >= a.speed && speed <= b.speed) {
+        const t = (speed - a.speed) / (b.speed - a.speed);
+        return a.factor + (b.factor - a.factor) * t;
+      }
+    }
+    return 1;
+  }
+
+  function ringScore(streak, speed) {
+    const base = BASE_POINTS + STREAK_BONUS * Math.max(0, streak);
+    return Math.round(base * speedMultiplier(speed));
   }
 
   function createRingSet(startPos, heading) {
@@ -99,6 +123,8 @@
     generateNextRing: generateNextRing,
     checkRingPass: checkRingPass,
     ringScore: ringScore,
+    speedMultiplier: speedMultiplier,
+    SPEED_FACTORS: SPEED_FACTORS,
     createRingSet: createRingSet,
     advanceRing: advanceRing,
     bearingTo: bearingTo,

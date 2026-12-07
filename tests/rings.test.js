@@ -110,3 +110,33 @@ test('generateNextRing spawns the next ring farther away', () => {
     assert.ok(dist >= 400, `distance should be >= 400, got ${dist}`);
   }
 });
+
+test('speedMultiplier anchors: 30->0.2, 60->1.0, 300->5.0, 330->10.0', () => {
+  const { speedMultiplier } = globalThis.Rings;
+  assert.strictEqual(speedMultiplier(30), 0.2);
+  assert.strictEqual(speedMultiplier(60), 1.0);
+  assert.strictEqual(speedMultiplier(300), 5.0);
+  assert.strictEqual(speedMultiplier(330), 10.0);
+});
+
+test('speedMultiplier clamps outside the range', () => {
+  const { speedMultiplier } = globalThis.Rings;
+  assert.strictEqual(speedMultiplier(0), 0.2);
+  assert.strictEqual(speedMultiplier(330 + 100), 10.0);
+});
+
+test('speedMultiplier interpolates piecewise', () => {
+  const { speedMultiplier } = globalThis.Rings;
+  // midpoint of 60..300 is (1 + 5)/2 = 3
+  const mid = speedMultiplier(180);
+  assert.ok(Math.abs(mid - 3.0) < 1e-9, `expected ~3.0, got ${mid}`);
+});
+
+test('ringScore scales base+streak by the speed multiplier', () => {
+  assert.strictEqual(ringScore(0, 60), 100);   // 60 m/s -> 100%
+  assert.strictEqual(ringScore(0, 300), 500);   // 300 m/s -> 500%
+  assert.strictEqual(ringScore(0, 330), 1000);  // 330 m/s -> 1000%
+  assert.strictEqual(ringScore(0, 30), 20);     // 30 m/s -> 20%
+  assert.strictEqual(ringScore(2, 60), 150);    // streak bonus unaffected by 60 m/s
+  assert.strictEqual(ringScore(0), 100);        // no speed -> 100%
+});

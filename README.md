@@ -20,14 +20,25 @@ Then open http://localhost:8080
 - **D** — seek right
 - **I** — increase speed (max 330 m/s; gain is f(speed): easy at low speeds, slow near the max, ~1 minute to reach the max)
 - **K** — decrease speed (min 30 m/s)
-- **Y** — toggle autopilot (on by default). Disables on any control key. Holds 60 m/s, steers toward the next ring at 100% intensity. If a ring is missed, it flies straight for 5s, makes a wide 180° turn, flies ≥10s on the correct side, then a second 180° turn to aim at the ring.
+- **Y** — toggle autopilot (on by default). Disables on any control key. Holds 60 m/s, flies to a point 50 m before the ring (full-intensity corrections, never decaying), then nudges to enter the ring perpendicular to its plane (heading aligned with the ring normal). If the approach point is missed it keeps trying to hit the ring the same way. If a ring is missed, it flies straight for 5s, makes a wide 180° turn, flies ≥10s on the correct side, then a second 180° turn to aim at the ring.
 - **Arrow keys / Space** — prevented from scrolling the page
 
 Flying slower than 60 m/s slowly drops altitude. Flying faster than 120 m/s adds increasing screen shake.
 
 ## How it scores
 
-Fly through a yellow ring to score points: 100 base + 25 per streak level. Streak resets if you crash (hit the ground). Score is kept across crashes.
+Fly through a yellow ring to score points: (100 base + 25 per streak level) × speed multiplier. Streak resets if you crash (hit the ground). Score is kept across crashes.
+
+Speed multipliers (linear between anchors, clamped at the ends):
+
+| Speed | Multiplier |
+|-------|-----------|
+| 30 m/s | ×0.2 (20%) |
+| 60 m/s | ×1.0 (100%) |
+| 300 m/s | ×5.0 (500%) |
+| 330 m/s | ×10.0 (1000%) |
+
+The multiplier shown on the GPS device in the HUD reflects your current speed — it is what a ring pass right now would earn.
 
 ## Development
 
