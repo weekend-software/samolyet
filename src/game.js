@@ -25,6 +25,7 @@
   var gullFlocks = {};     // sea chunk key -> { flock, group, parts }
   var gullTime = 0;        // seconds, drives gull orbits + wing flap
   var nextGullCrySec = 0;  // cooldown between gull cries
+  var nextHornSec = 5 + Math.random() * 9;
   var stormState = null;   // pure storm-cell state (see Storms)
   var stormOverlays = {};  // cell id -> { group, cloudMat, rainPoints, rainPositions, bolt, boltAge, nextLightningAt }
   // start point: center of chunk (0,0) — 8 fields x 120m = 960m, so 480m
@@ -653,6 +654,18 @@
     }
   }
 
+  // Horn signals over city blocks. Near a city, a two-tone horn sounds
+  // periodically with distance-scaled loudness.
+  function updateCityHorn(nowSec, planeState) {
+    if (!Sound.isReady()) return;
+    var dist = Traffic.nearestCityDistance(planeState.pos);
+    var vol = Traffic.hornVolume(dist);
+    if (vol <= 0) return;
+    if (nowSec < nextHornSec) return;
+    Sound.playHorn(vol);
+    nextHornSec = nowSec + Traffic.getHornInterval(Math.random);
+  }
+
   // Play a gull cry now and then when the plane is near a flock.
   function updateGullAudio(nowSec, planeState) {
     if (!Sound.isReady() || nowSec < nextGullCrySec) return;
@@ -935,6 +948,7 @@
     updateStorms(dt, plane);
     updateGulls(dt, plane);
     updateGullAudio(now / 1000, plane);
+    updateCityHorn(now / 1000, plane);
     updateRings(ringSet);
     updateRouteGuideRings(ringSet);
     updateCamera(plane);
@@ -1070,6 +1084,7 @@
     gullFlocks = {};
     gullTime = 0;
     nextGullCrySec = 0;
+    nextHornSec = 5 + Math.random() * 9;
     stormState = Storms.createState();
     var sids = Object.keys(stormOverlays);
     for (var si = 0; si < sids.length; si++) {

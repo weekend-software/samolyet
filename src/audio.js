@@ -118,6 +118,34 @@
     scheduleGullCry(start + 0.24, v * 0.7);
   }
 
+  // A two-tone traffic horn: short beeps of square tone through a lowpass.
+  // `volume` is 0..1.
+  function playHorn(volume) {
+    if (!enabled) return;
+    var v = volume == null ? 0.5 : Math.max(0, Math.min(1, volume));
+    if (v <= 0) return;
+    var now = ctx.currentTime;
+    for (var pair = 0; pair < 2; pair++) {
+      var osc = ctx.createOscillator();
+      osc.type = pair === 0 ? 'square' : 'sawtooth';
+      var filt = ctx.createBiquadFilter();
+      filt.type = 'lowpass';
+      filt.frequency.value = 700;
+      var g = ctx.createGain();
+      g.gain.value = 0;
+      osc.connect(filt);
+      filt.connect(g);
+      g.connect(ctx.destination);
+      osc.frequency.setValueAtTime(pair === 0 ? 220 : 277, now);
+      var start = now + pair * 0.01;
+      g.gain.setValueAtTime(0, start);
+      g.gain.linearRampToValueAtTime(0.05 + 0.10 * v, start + 0.04);
+      g.gain.linearRampToValueAtTime(0.001, start + 0.32);
+      osc.start(start);
+      osc.stop(start + 0.34);
+    }
+  }
+
   // A low, rolling thunder rumble: filtered noise burst + low sine.
   function playThunder() {
     if (!enabled) return;
@@ -163,6 +191,7 @@
     playYawn: playYawn,
     playGull: playGull,
     playThunder: playThunder,
+    playHorn: playHorn,
     suspend: suspend,
     resume: resume,
     isReady: function () { return enabled; }
