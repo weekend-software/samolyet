@@ -18,7 +18,8 @@ const files = [
   'src/logic/rings.js',
   'src/logic/input.js',
   'src/logic/fatigue.js',
-  'src/logic/birds.js'
+  'src/logic/birds.js',
+  'src/logic/storms.js'
 ];
 
 test('vendor/three.min.js exists and contains THREE', () => {
@@ -36,7 +37,7 @@ test('all source files exist', () => {
 
 test('index.html loads scripts in dependency order', () => {
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  const order = ['vendor/three.min.js', 'src/logic/physics.js', 'src/logic/terrain.js', 'src/logic/rings.js', 'src/logic/input.js', 'src/logic/radio.js', 'src/logic/fatigue.js', 'src/logic/birds.js', 'src/hud.js', 'src/audio.js', 'src/game.js', 'src/main.js'];
+  const order = ['vendor/three.min.js', 'src/logic/physics.js', 'src/logic/terrain.js', 'src/logic/rings.js', 'src/logic/input.js', 'src/logic/radio.js', 'src/logic/fatigue.js', 'src/logic/birds.js', 'src/logic/storms.js', 'src/hud.js', 'src/audio.js', 'src/game.js', 'src/main.js'];
   let last = -1;
   for (const src of order) {
     const idx = html.indexOf(src);

@@ -62,6 +62,7 @@
 
     /* Full-screen darkness overlay — yawn blinks and the pass-out dim. */
     #fatigue-overlay { position: fixed; inset: 0; z-index: 15; pointer-events: none; background: #000; opacity: 0; }
+    #storm-flash { position: fixed; inset: 0; z-index: 9; pointer-events: none; background: #fff; opacity: 0; transition: opacity 0.14s linear; }
 
     /* Crash message */
     #hud-crash { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); color: #ff6b6b; font-weight: 700; font-size: 20px; display: none; text-shadow: 0 2px 8px rgba(0,0,0,0.7); }
@@ -109,6 +110,7 @@
 </head>
 <body>
   <canvas id="c"></canvas>
+  <div id="storm-flash"></div>
   <div id="fatigue-overlay"></div>
   <div id="hud">
     <div id="fatigue-meter">

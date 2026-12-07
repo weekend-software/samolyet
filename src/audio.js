@@ -118,6 +118,42 @@
     scheduleGullCry(start + 0.24, v * 0.7);
   }
 
+  // A low, rolling thunder rumble: filtered noise burst + low sine.
+  function playThunder() {
+    if (!enabled) return;
+    var now = ctx.currentTime;
+    var bufferSize = Math.floor(ctx.sampleRate * 1.2);
+    var buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    var data = buffer.getChannelData(0);
+    for (var i = 0; i < bufferSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+    }
+    var noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+    var filt = ctx.createBiquadFilter();
+    filt.type = 'lowpass';
+    filt.frequency.value = 120;
+    var g = ctx.createGain();
+    g.gain.setValueAtTime(0.22, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 1.2);
+    noise.connect(filt);
+    filt.connect(g);
+    g.connect(ctx.destination);
+    noise.start(now);
+
+    var osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(48, now);
+    osc.frequency.linearRampToValueAtTime(32, now + 1.2);
+    var og = ctx.createGain();
+    og.gain.setValueAtTime(0.18, now);
+    og.gain.linearRampToValueAtTime(0.001, now + 1.2);
+    osc.connect(og);
+    og.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 1.25);
+  }
+
   function suspend() { if (ctx && ctx.state === 'running') ctx.suspend(); }
   function resume() { if (ctx && ctx.state === 'suspended') ctx.resume(); }
 
@@ -126,6 +162,7 @@
     setEngineSpeed: setEngineSpeed,
     playYawn: playYawn,
     playGull: playGull,
+    playThunder: playThunder,
     suspend: suspend,
     resume: resume,
     isReady: function () { return enabled; }

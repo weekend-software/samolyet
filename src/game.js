@@ -578,6 +578,8 @@
             randomBoltPoints(cell.radius)
           );
           ov.boltAge = 0.12;
+          if (Sound.isReady()) Sound.playThunder();
+          triggerStormFlash();
         }
       }
     }
@@ -702,6 +704,14 @@
     if (!overlay) return;
     overlay.style.transition = 'opacity ' + duration + 's linear';
     overlay.style.opacity = String(target);
+  }
+
+  // A lightning flash across the whole screen.
+  function triggerStormFlash() {
+    var el = document.getElementById('storm-flash');
+    if (!el) return;
+    el.style.opacity = '0.5';
+    setTimeout(function () { el.style.opacity = '0'; }, 90);
   }
 
   // A yawn "blink": a quick screen darken-then-return, like the pilot dozing off.
