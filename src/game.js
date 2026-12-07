@@ -940,6 +940,7 @@
       state.notification = Radio.generateMessage(Math.random);
       state.notificationShowTimer = 6;
       state.radioTimer = 18 + Math.random() * 18;
+      if (Sound.isReady()) Sound.playRadioComms();
     }
 
     var intensity = (plane.speed - Physics.MIN_SPEED) / 120;

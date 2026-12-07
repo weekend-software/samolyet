@@ -187,6 +187,61 @@
     }
   }
 
+  // Short buzzer-like "bzzt"/"bzzzzt" tone: pulsed square through a lowpass.
+  function buzzyBzzt(start, dur, pulses, volume) {
+    var osc = ctx.createOscillator();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(90, start);
+    var filt = ctx.createBiquadFilter();
+    filt.type = 'lowpass';
+    filt.frequency.value = 320;
+    var g = ctx.createGain();
+    g.gain.value = 0;
+    var step = dur / pulses;
+    for (var i = 0; i < pulses; i++) {
+      var ts = start + i * step;
+      g.gain.setValueAtTime(0, ts);
+      g.gain.linearRampToValueAtTime(0.06 * volume, ts + 0.03);
+      g.gain.linearRampToValueAtTime(0.001, ts + step * 0.8);
+    }
+    osc.connect(filt);
+    filt.connect(g);
+    g.connect(ctx.destination);
+    osc.start(start);
+    osc.stop(start + dur + 0.02);
+  }
+
+  // A "bzzzzt" buzz, then low mumbling syllables, then a final "bzzt" —
+  // the sound of a radio tower announcement.
+  function playRadioComms() {
+    if (!enabled) return;
+    var now = ctx.currentTime;
+    // bzzzzt
+    buzzyBzzt(now, 0.34, 3, 1.2);
+    // mumbling syllables
+    var t = now + 0.42;
+    var syllables = 3 + Math.floor(Math.random() * 3);
+    for (var i = 0; i < syllables; i++) {
+      var syl = 0.14 + Math.random() * 0.12;
+      var freq = 140 + Math.random() * 140;
+      var osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      osc.frequency.linearRampToValueAtTime(freq * (0.8 + Math.random() * 0.35), t + syl);
+      var g = ctx.createGain();
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(0.075, t + 0.03);
+      g.gain.linearRampToValueAtTime(0.001, t + syl);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + syl + 0.02);
+      t += syl + 0.05 + Math.random() * 0.04;
+    }
+    // final bzzt
+    buzzyBzzt(t + 0.02, 0.14, 2, 1.0);
+  }
+
   // A low, rolling thunder rumble: filtered noise burst + low sine.
   function playThunder() {
     if (!enabled) return;
@@ -235,6 +290,7 @@
     playHorn: playHorn,
     playDingDong: playDingDong,
     playMayday: playMayday,
+    playRadioComms: playRadioComms,
     suspend: suspend,
     resume: resume,
     isReady: function () { return enabled; }
