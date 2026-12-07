@@ -40,6 +40,20 @@
     var fps = el('fps');
     if (fps) fps.textContent = (state.fps || 0) + ' FPS';
 
+    // Fatigue / pilot stamina meter.
+    // Starts full green and drains downward, turning redder as energy is spent.
+    var fatFill = el('fatigue-fill');
+    var e = Math.max(0, Math.min(100, state.fatigue));
+    if (fatFill) {
+      fatFill.style.height = e + '%';
+      // Hue sweeps from green (140) at full to red (0) at empty.
+      var hue = (e / 100) * 140;
+      fatFill.style.background =
+        'linear-gradient(to bottom, hsl(' + hue + ', 85%, 60%), hsl(' + (hue * 0.85) + ', 80%, 46%))';
+    }
+    var fatVal = el('hud-fatigue');
+    if (fatVal) fatVal.textContent = Math.round(e) + '%';
+
     // Radio notification
     var radio = el('radio-notification');
     var radioText = el('radio-text');

@@ -1,6 +1,6 @@
 # Flight Simulator
 
-A casual HTML5 3D arcade flight simulator. Pilot a low-poly plane over an endless patchwork of colored farm fields, threading rings for points. No fuel limit, no game-over — just score-chasing with slow, deliberate turns.
+A casual HTML5 3D arcade flight simulator. Pilot a low-poly plane over an endless patchwork of colored farm fields, threading rings for points. No fuel limit — just score-chasing with slow, deliberate turns. Your pilot gets tired over time (~2 minutes to exhaust): below 25% they start yawning, and at 0% you lose control and fall out of the sky until you respawn. A smooth engine hum follows your speed.
 
 ## Play
 
@@ -46,3 +46,5 @@ Pure logic modules (`src/logic/*.js`) are Three.js-free and unit-tested. The ren
 - `src/logic/terrain.js` — crop-field color/chunk math (pure)
 - `src/logic/rings.js` — ring route/collision/scoring (pure)
 - `src/logic/input.js` — keyboard state (pure)
+- `src/logic/fatigue.js` — pilot stamina depletion + pass-out thresholds (pure)
+- `src/audio.js` — Web Audio engine hum + yawn SFX

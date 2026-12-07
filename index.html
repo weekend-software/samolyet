@@ -52,11 +52,22 @@
     /* FPS counter */
     #fps { position: absolute; bottom: 14px; right: 16px; font-family: 'Courier New', monospace; font-size: 12px; color: #4ade80; background: rgba(10,16,28,0.72); border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; padding: 4px 9px; text-shadow: 0 0 6px rgba(74,222,128,0.5); }
 
+    /* Fatigue / pilot stamina meter (right) */
+    #fatigue-meter { position: absolute; right: 18px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; background: rgba(10,16,28,0.72); border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; padding: 10px 8px 12px; }
+    #fatigue-meter .fatigue-label { font-size: 10px; letter-spacing: 2px; opacity: 0.75; color: #8fa0bd; text-transform: uppercase; }
+    #fatigue-meter .fatigue-track { position: relative; width: 12px; height: 170px; margin: 8px 0; background: #1a2438; border-radius: 6px; box-shadow: inset 0 0 6px rgba(0,0,0,0.6); overflow: hidden; }
+    #fatigue-meter .fatigue-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 100%; border-radius: 6px; box-shadow: inset 0 0 6px rgba(0,0,0,0.4); transition: height 0.1s linear; }
+    #fatigue-meter .fatigue-warn { position: absolute; left: -3px; right: -3px; height: 2px; bottom: 25%; background: #ffd700; box-shadow: 0 0 6px #ffd700; opacity: 0.85; }
+    #fatigue-meter .fatigue-val { font-family: 'Courier New', monospace; font-size: 13px; color: #e2e8f0; font-weight: 700; margin-top: 6px; }
+
+    /* Full-screen darkness overlay — yawn blinks and the pass-out dim. */
+    #fatigue-overlay { position: fixed; inset: 0; z-index: 15; pointer-events: none; background: #000; opacity: 0; }
+
     /* Crash message */
     #hud-crash { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); color: #ff6b6b; font-weight: 700; font-size: 20px; display: none; text-shadow: 0 2px 8px rgba(0,0,0,0.7); }
 
     /* Start screen — hide flight devices while the menu is shown */
-    body.menu-mode #speedometer, body.menu-mode #altimeter, body.menu-mode #compass, body.menu-mode #gps-device { display: none; }
+    body.menu-mode #speedometer, body.menu-mode #altimeter, body.menu-mode #compass, body.menu-mode #gps-device, body.menu-mode #fatigue-meter { display: none; }
 
     /* Start screen — live game world behind (sky, ground, distant planes) */
     #start-screen { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 5vh 24px 4vh; background: linear-gradient(to bottom, rgba(11,18,32,0.55) 0%, rgba(11,18,32,0) 28%, rgba(11,18,32,0) 62%, rgba(11,18,32,0.55) 100%); font-family: system-ui, sans-serif; user-select: none; }
@@ -98,7 +109,16 @@
 </head>
 <body>
   <canvas id="c"></canvas>
+  <div id="fatigue-overlay"></div>
   <div id="hud">
+    <div id="fatigue-meter">
+      <div class="fatigue-label">Pilot</div>
+      <div class="fatigue-track">
+        <div id="fatigue-fill"></div>
+        <div class="fatigue-warn"></div>
+      </div>
+      <div id="hud-fatigue">100%</div>
+    </div>
     <div id="gps-device">
       <div class="gps-brand"><span>GPS-9000</span><span class="gps-dot"></span></div>
       <div id="gps-screen">
@@ -197,7 +217,9 @@
   <script src="src/logic/rings.js"></script>
   <script src="src/logic/input.js"></script>
   <script src="src/logic/radio.js"></script>
+  <script src="src/logic/fatigue.js"></script>
   <script src="src/hud.js"></script>
+  <script src="src/audio.js"></script>
   <script src="src/game.js"></script>
   <script src="src/main.js" defer></script>
 </body>

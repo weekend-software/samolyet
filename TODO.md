@@ -41,6 +41,8 @@
 - [x] Replace score, rings and streak with some stylized radio / GPS device
 - [ ] Add "storm" areas with darker clouds, heavy reain and lighning bolts effects
 - [ ] Make ring highlighted when course is correct (plane would cross it)
+- [ ] Add some flying seagulls (with bird screaming sounds) over water blocks
+- [ ] Add traffic horn signals over city blocks
 
 # Add meta game
 
@@ -49,3 +51,12 @@
 - [x] Add plane color selection on plane selection screen (light blue, dark blue, green, red, orange, purple, yellow)
 - [x] Add variable terrain: seas (with animated waves), cities (with dead simple 3d buildings) — waves removed for now
 - [x] Add notifications with text "radio communications" (e.g. "AX-512-F, this is radio tower NTK-51, please proceed to closest airport")
+
+# Pilot fatigue + engine audio
+
+- [x] Right-side "Pilot" stamina bar, depleting fully over 2 minutes
+- [x] Right-side "Pilot" stamina bar, depleting fully over 2 minutes; starts full green and drains to red
+- [x] Tiered yawning: <=50% every 30s for 2s, <=25% every 15s for 3s, <=10% every 10s for 6s (screen blink + "ehhh" sound)
+- [x] Pass-out at 0%: 75% screen dim, loses keyboard control, bleeds to min speed and slow-falls, then respawns with stamina refilled
+- [x] Smooth engine hum whose pitch rises with speed and falls when slowing
+- [ ] Add "mayday" alarm sounds while plane is falling at < 35m/s speeds

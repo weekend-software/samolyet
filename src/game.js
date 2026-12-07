@@ -15,6 +15,13 @@
   var uTurn = null;
   var pHeld = false;
   var U_TURN_DURATION = 0.7;
+  var fatigue = null;      // Fatigue state { energy, warned }
+  var overlay = null;      // fatigue overlay element
+  // Tiered yawn model, tracked in absolute seconds (the loop clock `now`).
+  var yawnEndSec = 0;      // end of the current yawn window
+  var nextYawnSec = 0;     // when the next yawn may begin
+  var lastBlinkSec = 0;    // throttle of yawn blinks
+  var lastSoundSec = 0;    // throttle of yawn SFX
   // start point: center of chunk (0,0) — 8 fields x 120m = 960m, so 480m
   var START = { x: 480, y: 150, z: 480 };
   var screen = 'start'; // 'start' | 'select' | 'game'
@@ -38,6 +45,7 @@
     arrowAngle: 0,
     crashed: false,
     fps: 60,
+    fatigue: 100,
     notification: null,
     notificationShowTimer: 0,
     radioTimer: 10
@@ -443,6 +451,21 @@
     camera.position.z += (Math.random() - 0.5) * mag;
   }
 
+  // Dim / restore the full-screen overlay smoothly to a target opacity.
+  function setOverlay(target, duration) {
+    if (!overlay) return;
+    overlay.style.transition = 'opacity ' + duration + 's linear';
+    overlay.style.opacity = String(target);
+  }
+
+  // A yawn "blink": a quick screen darken-then-return, like the pilot dozing off.
+  function triggerBlink() {
+    setOverlay(0.42, 0.06);
+    setTimeout(function () {
+      setOverlay(0, 0.26);
+    }, 95);
+  }
+
   function updateCamera(planeState) {
     var fwd = { x: Math.sin(planeState.heading), z: Math.cos(planeState.heading) };
     var dist = 28;
@@ -553,7 +576,14 @@
     var controls = Input.getControls(inputState);
     var ring = ringSet.rings[0];
     var prevPos = { x: plane.pos.x, y: plane.pos.y, z: plane.pos.z };
-    if (uTurn) {
+    var exhausted = fatigue.energy <= 0;
+    if (exhausted) {
+      // Passed out: no response to input. Level the wings, bleed off speed to
+      // the minimum and settle into a gentle stall descent.
+      uTurn = null;
+      var outControls = { pitch: -0.08, roll: 0, speed: -1 };
+      plane = Physics.updatePlane(plane, outControls, dt);
+    } else if (uTurn) {
       // near-instant U-turn: roll out and back while heading swings 180 degrees
       updateUTurn(dt);
     } else {
@@ -584,7 +614,47 @@
       plane.pitch = 0;
       plane.roll = 0;
       Input.clearKeys(inputState);
+      // The crash restores the pilot fully.
+      Fatigue.resetFatigue(fatigue);
       setTimeout(function () { state.crashed = false; }, 1500);
+    }
+
+    // --- Pilot fatigue + engine audio ---
+    Fatigue.updateFatigue(fatigue, dt);
+    state.fatigue = fatigue.energy;
+    // Engine hum pitch follows speed (rises on throttle, falls when slowing).
+    Sound.setEngineSpeed((plane.speed - Physics.MIN_SPEED) / (Physics.MAX_SPEED - Physics.MIN_SPEED));
+
+    // --- Tiered yawns ---
+    // <=50%: yawn every 30s for 2s; <=25%: every 15s for 3s; <=10%: every 10s for 6s.
+    var yawnWindowOpen = false;
+    var tier = null;
+    if (fatigue.energy <= 10) tier = { interval: 10, duration: 6 };
+    else if (fatigue.energy <= 25) tier = { interval: 15, duration: 3 };
+    else if (fatigue.energy <= 50) tier = { interval: 30, duration: 2 };
+    if (tier) {
+      var tSec = now / 1000;
+      // Start a new yawn once its cooldown has elapsed.
+      if (tSec >= nextYawnSec && tSec >= yawnEndSec) {
+        yawnEndSec = tSec + tier.duration;
+        nextYawnSec = tSec + tier.interval;
+        lastBlinkSec = 0;
+        lastSoundSec = 0;
+      }
+      // During the yawn window: a yawning sound + a blink, each throttled.
+      if (tSec < yawnEndSec) {
+        yawnWindowOpen = true;
+        if (tSec - lastSoundSec >= 1.3) { Sound.playYawn(); lastSoundSec = tSec; }
+        if (tSec - lastBlinkSec >= 0.9) { triggerBlink(); lastBlinkSec = tSec; }
+      }
+    }
+
+    // Screen darkness overlay: steady 75% dim when passed out, a quick blink
+    // during a yawn, otherwise clear.
+    if (fatigue.energy <= 0) {
+      setOverlay(0.75, 0.5);
+    } else if (!yawnWindowOpen) {
+      setOverlay(0, 0.3);
     }
 
     // radio communications notifications
@@ -731,6 +801,10 @@
     plane = Physics.createPlane({ pos: { x: START.x, y: START.y, z: START.z } });
     inputState = Input.createInputState();
     ringSet = Rings.createRingSet({ x: START.x, y: START.y, z: START.z });
+    fatigue = Fatigue.createFatigueState();
+    overlay = document.getElementById('fatigue-overlay');
+    // Audio must start from a user gesture; prime it here.
+    Sound.init();
     planeMesh = buildPlane(selectedType, selectedColor);
     scene.add(planeMesh);
     initParticles();
