@@ -167,6 +167,26 @@
     }
   }
 
+  // A fast-beeping "mayday" alarm: short triple-beep of a chattering tone.
+  function playMayday() {
+    if (!enabled) return;
+    var now = ctx.currentTime;
+    for (var i = 0; i < 3; i++) {
+      var t = now + i * 0.18;
+      var osc = ctx.createOscillator();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(1180, t);
+      var g = ctx.createGain();
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(0.06, t + 0.02);
+      g.gain.linearRampToValueAtTime(0.001, t + 0.11);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.13);
+    }
+  }
+
   // A low, rolling thunder rumble: filtered noise burst + low sine.
   function playThunder() {
     if (!enabled) return;
@@ -214,6 +234,7 @@
     playThunder: playThunder,
     playHorn: playHorn,
     playDingDong: playDingDong,
+    playMayday: playMayday,
     suspend: suspend,
     resume: resume,
     isReady: function () { return enabled; }

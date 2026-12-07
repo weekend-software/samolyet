@@ -59,5 +59,5 @@
 - [x] Tiered yawning: <=50% every 30s for 2s, <=25% every 15s for 3s, <=10% every 10s for 6s (screen blink + "ehhh" sound)
 - [x] Pass-out at 0%: 75% screen dim, loses keyboard control, bleeds to min speed and slow-falls, then respawns with stamina refilled
 - [x] Smooth engine hum whose pitch rises with speed and falls when slowing
-- [ ] Add "mayday" alarm sounds while plane is falling at < 35m/s speeds
+- [x] Add "mayday" alarm sounds while plane is falling at < 35m/s speeds
 - [ ] Add "bzzzzt", mumbling sounds and final "bzzt" when new radio comms shows up

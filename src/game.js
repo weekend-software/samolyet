@@ -26,6 +26,7 @@
   var gullTime = 0;        // seconds, drives gull orbits + wing flap
   var nextGullCrySec = 0;  // cooldown between gull cries
   var nextHornSec = 5 + Math.random() * 9;
+  var maydayCooldown = 0.0;
   var stormState = null;   // pure storm-cell state (see Storms)
   var stormOverlays = {};  // cell id -> { group, cloudMat, rainPoints, rainPositions, bolt, boltAge, nextLightningAt }
   // start point: center of chunk (0,0) — 8 fields x 120m = 960m, so 480m
@@ -952,6 +953,17 @@
     updateGulls(dt, plane);
     updateGullAudio(now / 1000, plane);
     updateCityHorn(now / 1000, plane);
+
+    // mayday alarm while falling at very low speed
+    if (plane.speed < 35 && !state.crashed) {
+      maydayCooldown -= dt;
+      if (maydayCooldown <= 0 && Sound.isReady()) {
+        Sound.playMayday();
+        maydayCooldown = 1.6;
+      }
+    } else {
+      maydayCooldown = 0;
+    }
     updateRings(ringSet);
     updateRouteGuideRings(ringSet);
     updateCamera(plane);
@@ -1088,6 +1100,7 @@
     gullTime = 0;
     nextGullCrySec = 0;
     nextHornSec = 5 + Math.random() * 9;
+    maydayCooldown = 0;
     stormState = Storms.createState();
     var sids = Object.keys(stormOverlays);
     for (var si = 0; si < sids.length; si++) {
