@@ -2,6 +2,33 @@
 (function () {
   function el(id) { return document.getElementById(id); }
 
+  var D = 20; // Constant distance between major ticks in pixels
+
+  function getPosition(h) {
+    if (h < 100) return h * (D / 10);
+    if (h < 1000) return (100 * (D / 10)) + (h - 100) * (D / 100);
+    return (100 * (D / 10)) + (900 * (D / 100)) + (h - 1000) * (D / 1000);
+  }
+
+  function generateScale() {
+    var scale = el('alt-scale');
+    if (!scale) return;
+    var html = '';
+    // Segment 1: 0-100m (every 10m)
+    for (var i = 0; i <= 100; i += 10) {
+      html += '<div class="scale-tick" style="top: ' + (-getPosition(i)) + 'px"><span class="scale-num">' + i + '</span></div>';
+    }
+    // Segment 2: 100-1000m (every 100m)
+    for (var i = 200; i <= 1000; i += 100) {
+      html += '<div class="scale-tick" style="top: ' + (-getPosition(i)) + 'px"><span class="scale-num">' + i + '</span></div>';
+    }
+    // Segment 3: 1000-10000m (every 1000m)
+    for (var i = 2000; i <= 10000; i += 1000) {
+      html += '<div class="scale-tick" style="top: ' + (-getPosition(i)) + 'px"><span class="scale-num">' + i + '</span></div>';
+    }
+    scale.innerHTML = html;
+  }
+
   function update(state) {
     if (!state) return;
     // GPS device (score / rings / streak)
@@ -33,9 +60,13 @@
     var alt = el('hud-alt');
     if (alt) alt.textContent = Math.round(state.altitude) + 'm';
     var marker = el('alt-marker');
-    if (marker) {
-      var t = Math.max(0, Math.min(1, state.altitude / 300));
-      marker.style.top = (100 - t * 100) + '%';
+    var scale = el('alt-scale');
+    if (marker && scale) {
+      // We want the tick at getPosition(state.altitude) to be at 85px.
+      // Since ticks are at -getPosition(h), we want -getPosition(state.altitude) + Y = 85.
+      // So Y = 85 + getPosition(state.altitude).
+      var Y = 85 + getPosition(state.altitude);
+      scale.style.transform = 'translateY(' + Y + 'px)';
     }
 
     // Compass — dial rotates with heading, ring arrow points at the ring
@@ -100,5 +131,6 @@
     }
   }
 
+  generateScale();
   window.__hud = { update: update };
 })();

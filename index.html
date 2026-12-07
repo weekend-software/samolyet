@@ -24,8 +24,11 @@
     /* Altimeter */
     #altimeter { position: absolute; left: 18px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; background: rgba(10,16,28,0.72); border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; padding: 10px 8px; }
     #altimeter .alt-key { font-size: 13px; font-weight: 800; color: #ffd700; text-shadow: 0 0 6px rgba(255,215,0,0.6); }
-    #altimeter .alt-track { position: relative; width: 10px; height: 170px; margin: 8px 0; background: linear-gradient(to bottom, #3b82f6 0%, #22d3ee 60%, #4ade80 100%); border-radius: 6px; box-shadow: inset 0 0 6px rgba(0,0,0,0.6); }
-    #altimeter .alt-marker { position: absolute; left: -7px; width: 24px; height: 4px; background: #fff; border-radius: 2px; box-shadow: 0 0 8px rgba(255,255,255,0.9); transform: translateY(-2px); transition: top 0.08s linear; }
+    #altimeter .alt-track { position: relative; width: 45px; height: 170px; margin: 8px 0; background: #1a2438; border-radius: 6px; box-shadow: inset 0 0 10px rgba(0,0,0,0.8); overflow: hidden; }
+    #altimeter .alt-scale { position: absolute; width: 100%; left: 0; top: 0; }
+    #altimeter .scale-tick { position: absolute; left: 0; width: 100%; height: 1px; background: rgba(255,255,255,0.2); }
+    #altimeter .scale-num { position: absolute; left: 4px; top: -7px; font-family: 'Courier New', monospace; font-size: 10px; color: #8fa0bd; white-space: nowrap; }
+    #altimeter .alt-marker { position: absolute; left: -15px; width: 75px; height: 4px; background: #ffd700; border-radius: 2px; box-shadow: 0 0 10px #ffd700; z-index: 10; top: 85px; }
     #hud-alt { font-family: 'Courier New', monospace; font-size: 13px; color: #e2e8f0; font-weight: 700; }
 
     /* Compass */
@@ -145,7 +148,10 @@
 
     <div id="altimeter">
       <div class="alt-key">W</div>
-      <div class="alt-track"><div id="alt-marker"></div></div>
+      <div class="alt-track">
+        <div id="alt-scale"></div>
+        <div id="alt-marker"></div>
+      </div>
       <div class="alt-key">S</div>
       <div id="hud-alt">150m</div>
     </div>
