@@ -1,11 +1,11 @@
 // Pure pilot fatigue logic — no DOM dependency.
 // Tracks the pilot's stamina/energy, which depletes steadily over the session
-// and drives the yawning (below WARN_PCT) and pass-out (at 0%) behaviours.
+// and drives the fatigue overlay (dimming) and pass-out (at 0%) behaviours.
 (function () {
   // Energy is 100 (fresh) down to 0 (exhausted). It depletes linearly and is
   // fully spent after FATIGUE_DURATION seconds.
   const FATIGUE_DURATION = 120; // seconds: 100% -> 0%
-  // Below WARN_PCT the pilot starts yawning (losing focus on the controls).
+  // Below WARN_PCT the pilot becomes sluggish (screen dims as energy drops).
   const WARN_PCT = 25;
   const ZERO_PCT = 0;
   const START_ENERGY = 100;
@@ -15,7 +15,7 @@
   }
 
   // Deplete energy by dt seconds. Returns an object describing any threshold
-  // crossings this tick so the caller can react (trigger a yawn, pass out):
+  // crossings this tick so the caller can react (dim, pass out):
   //   { warned: bool, exhausted: bool }
   function updateFatigue(state, dt) {
     dt = dt || 0;

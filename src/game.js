@@ -19,11 +19,6 @@
   var U_TURN_DURATION = 0.7;
   var fatigue = null;      // Fatigue state { energy, warned }
   var overlay = null;      // fatigue overlay element
-  // Tiered yawn model, tracked in absolute seconds (the loop clock `now`).
-  var yawnEndSec = 0;      // end of the current yawn window
-  var nextYawnSec = 0;     // when the next yawn may begin
-  var lastBlinkSec = 0;    // throttle of yawn blinks
-  var lastSoundSec = 0;    // throttle of yawn SFX
   var gullFlocks = {};     // sea chunk key -> { flock, group, parts }
   var gullTime = 0;        // seconds, drives gull orbits + wing flap
   var nextGullCrySec = 0;  // cooldown between gull cries
@@ -731,14 +726,6 @@
     setTimeout(function () { el.style.opacity = '0'; }, 90);
   }
 
-  // A yawn "blink": a quick screen darken-then-return, like the pilot dozing off.
-  function triggerBlink() {
-    setOverlay(0.42, 0.06);
-    setTimeout(function () {
-      setOverlay(0, 0.26);
-    }, 95);
-  }
-
   function updateCamera(planeState) {
     var fwd = { x: Math.sin(planeState.heading), z: Math.cos(planeState.heading) };
     var dist = 28;
@@ -917,37 +904,14 @@
     // Engine hum pitch follows speed (rises on throttle, falls when slowing).
     Sound.setEngineSpeed((plane.speed - Physics.MIN_SPEED) / (Physics.MAX_SPEED - Physics.MIN_SPEED));
 
-    // --- Tiered yawns ---
-    // <=100%: yawn every 30s for 2s; <=25%: every 15s for 3s; <=10%: every 10s for 6s.
-    var yawnWindowOpen = false;
-    var tier = null;
-    if (fatigue.energy <= 10) tier = { interval: 10, duration: 6 };
-    else if (fatigue.energy <= 25) tier = { interval: 15, duration: 3 };
-    else if (fatigue.energy <= 50) tier = { interval: 30, duration: 2 };
-    if (tier) {
-      var tSec = now / 1000;
-      // Start a new yawn once its cooldown has elapsed.
-      if (tSec >= nextYawnSec && tSec >= yawnEndSec) {
-        yawnEndSec = tSec + tier.duration;
-        nextYawnSec = tSec + tier.interval;
-        lastBlinkSec = 0;
-        lastSoundSec = 0;
-      }
-      // During the yawn window: a yawning sound + a blink, each throttled.
-      if (tSec < yawnEndSec) {
-        yawnWindowOpen = true;
-        if (tSec - lastSoundSec >= 1.3) { Sound.playYawn(); lastSoundSec = tSec; }
-        if (tSec - lastBlinkSec >= 0.9) { triggerBlink(); lastBlinkSec = tSec; }
-      }
-    }
-
-    // Screen darkness overlay: steady 75% dim when passed out, a quick blink
-    // during a yawn, otherwise clear.
-    if (fatigue.energy <= 0) {
-      setOverlay(0.75, 0.5);
-    } else if (!yawnWindowOpen) {
-      setOverlay(0, 0.3);
-    }
+    // --- Pilot fatigue overlay ---
+    // Smooth dim: 0% at 50% energy, 75% at 25%, held at 75% below that
+    // (and through the pass-out at 0%).
+    var energy = fatigue.energy;
+    var dim = 0;
+    if (energy <= 25) dim = 0.75;
+    else if (energy < 50) dim = (50 - energy) / 25 * 0.75;
+    setOverlay(dim, 0.3);
 
     // radio communications notifications
     if (state.notification) {
