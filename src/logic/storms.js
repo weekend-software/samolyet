@@ -57,8 +57,10 @@
       }
     }
     state.nextSpawnIn -= dt;
-    if (state.nextSpawnIn <= 0 && state.cells.length < state.maxCells) {
-      state.cells.push(spawnCell(rng, planePos));
+    if (state.nextSpawnIn <= 0) {
+      if (state.cells.length < state.maxCells) {
+        state.cells.push(spawnCell(rng, planePos));
+      }
       state.nextSpawnIn = randRange(rng, MIN_SPAWN_GAP, MAX_SPAWN_GAP);
     }
     return state;
