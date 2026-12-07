@@ -20,7 +20,7 @@ Then open http://localhost:8080
 - **D** — seek right
 - **I** — increase speed (max 330 m/s; gain is f(speed): easy at low speeds, slow near the max, ~1 minute to reach the max)
 - **K** — decrease speed (min 30 m/s)
-- **Y** — toggle autopilot (on by default). Disables on any control key. Holds 60 m/s, steers toward the next ring at ~50% intensity. If a ring is missed, it flies straight for 5s, makes a wide 180° turn, flies ≥10s on the correct side, then a second 180° turn to aim at the ring.
+- **Y** — toggle autopilot (on by default). Disables on any control key. Holds 60 m/s, steers toward the next ring at 100% intensity. If a ring is missed, it flies straight for 5s, makes a wide 180° turn, flies ≥10s on the correct side, then a second 180° turn to aim at the ring.
 - **Arrow keys / Space** — prevented from scrolling the page
 
 Flying slower than 60 m/s slowly drops altitude. Flying faster than 120 m/s adds increasing screen shake.
@@ -47,7 +47,7 @@ Pure logic modules (`src/logic/*.js`) are Three.js-free and unit-tested. The ren
 - `src/logic/terrain.js` — crop-field color/chunk math (pure)
 - `src/logic/rings.js` — ring route/collision/scoring (pure)
 - `src/logic/input.js` — keyboard state (pure)
-- `src/logic/autopilot.js` — autopilot state machine (pure); 50% steering toward the next ring, 60 m/s hold, ring-miss recovery
+- `src/logic/autopilot.js` — autopilot state machine (pure); 100% steering toward the next ring, 60 m/s hold, ring-miss recovery
 - `src/logic/fatigue.js` — pilot stamina depletion + pass-out thresholds (pure)
 - `src/logic/birds.js` — deterministic seagull flocks over sea chunks (pure)
 - `src/audio.js` — Web Audio engine hum, yawn and seagull SFX

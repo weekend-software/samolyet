@@ -39,7 +39,7 @@ test('fly phase: rolls toward a ring bearing to the left', () => {
   const ring = { id: 1, center: { x: 300, y: 150, z: 600 }, heading: 0, radius: 18, passed: false };
   const { controls } = Autopilot.update(s, plane, ring, 0.016);
   assert.ok(controls.roll > 0, `expected positive roll (seek left), got ${controls.roll}`);
-  assert.ok(controls.roll <= 0.5 + 1e-9, `roll should be <= 0.5 (50% intensity), got ${controls.roll}`);
+  assert.ok(controls.roll <= 1.0 + 1e-9, `roll should be <= 1.0 (100% intensity), got ${controls.roll}`);
 });
 
 test('fly phase: pitches toward the ring altitude', () => {

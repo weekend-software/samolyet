@@ -902,7 +902,7 @@
     Sound.setEngineSpeed((plane.speed - Physics.MIN_SPEED) / (Physics.MAX_SPEED - Physics.MIN_SPEED));
 
     // --- Tiered yawns ---
-    // <=50%: yawn every 30s for 2s; <=25%: every 15s for 3s; <=10%: every 10s for 6s.
+    // <=100%: yawn every 30s for 2s; <=25%: every 15s for 3s; <=10%: every 10s for 6s.
     var yawnWindowOpen = false;
     var tier = null;
     if (fatigue.energy <= 10) tier = { interval: 10, duration: 6 };

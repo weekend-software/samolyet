@@ -4,7 +4,7 @@
 // an "overshoot recovery": straight 5s, wide 180° turn, straight until
 // ≥10s on the correct side, then a second 180° turn back toward the ring.
 (function () {
-  const STICK = 0.5;           // steering intensity (50%)
+  const STICK = 1.0;           // steering intensity (100%)
   const SPEED_TARGET = 60;     // m/s
   const STRAIGHT_SECONDS = 5.0;
   const CORRECT_SIDE_SECONDS = 10.0;
@@ -71,7 +71,7 @@
     let controls = emptyControls();
 
     if (phase === 'fly') {
-      // 50%-intensity steering toward the ring (horizontal roll + vertical pitch)
+      // 100%-intensity steering toward the ring (horizontal roll + vertical pitch)
       const dx = ring.center.x - plane.pos.x;
       const dz = ring.center.z - plane.pos.z;
       const bearingDeg = normalizeAngle(Math.atan2(dx, dz) - plane.heading) * 180 / Math.PI;
