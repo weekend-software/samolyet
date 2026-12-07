@@ -4,14 +4,6 @@
   const RING_THICKNESS = 1.5;
   const BASE_POINTS = 100;
   const STREAK_BONUS = 25;
-  // Auto-turn: when the next ring is far away, the plane steers toward it.
-  // The turn rate is f(distance): 0 within AUTO_TURN_THRESHOLD, ramping to full
-  // within AUTO_TURN_RANGE past the threshold.
-  const AUTO_TURN_THRESHOLD = 300;
-  const AUTO_TURN_RANGE = 300;
-  // Only tune back to normal (zero roll) when the aircraft is just a few
-  // degrees away from the ring bearing.
-  const ALIGN_DEGREES = 5;
 
   function createRing(id, center, heading) {
     return {
@@ -41,22 +33,6 @@
     const dz = ring.center.z - pos.z;
     const ringBearing = Math.atan2(dx, dz);
     return (ringBearing - heading) * 180 / Math.PI;
-  }
-
-  function autoTurnRoll(ring, pos, heading, manualSteering) {
-    if (!ring) return 0;
-    // Never override a manually changed direction — the player is steering.
-    if (manualSteering) return 0;
-    const dx = ring.center.x - pos.x;
-    const dz = ring.center.z - pos.z;
-    const dist = Math.sqrt(dx * dx + dz * dz);
-    if (dist <= AUTO_TURN_THRESHOLD) return 0;
-    const bearing = bearingTo(ring, pos, heading); // degrees
-    // Only tune to normal values once the aircraft is just a few degrees away.
-    if (Math.abs(bearing) <= ALIGN_DEGREES) return 0;
-    const rate = Math.min(1, (dist - AUTO_TURN_THRESHOLD) / AUTO_TURN_RANGE);
-    const roll = Math.max(-1, Math.min(1, bearing / 45)) * rate;
-    return roll;
   }
 
   function generateNextRing(prev, rng) {
@@ -126,9 +102,5 @@
     createRingSet: createRingSet,
     advanceRing: advanceRing,
     bearingTo: bearingTo,
-    autoTurnRoll: autoTurnRoll,
-    AUTO_TURN_THRESHOLD: AUTO_TURN_THRESHOLD,
-    AUTO_TURN_RANGE: AUTO_TURN_RANGE,
-    ALIGN_DEGREES: ALIGN_DEGREES
   };
 })();

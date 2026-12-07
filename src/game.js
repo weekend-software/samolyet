@@ -857,16 +857,6 @@
       // near-instant U-turn: roll out and back while heading swings 180 degrees
       updateUTurn(dt);
     } else {
-      // when far from the next ring, steer toward it (rate is f(distance)).
-      // A manually changed direction is never overridden by the auto-steer;
-      // the plane only tunes back to normal values when just a few degrees away.
-      if (ring) {
-        var manualRoll = controls.roll !== 0;
-        var autoRoll = Rings.autoTurnRoll(ring, plane.pos, plane.heading, manualRoll);
-        if (autoRoll !== 0) {
-          controls.roll = Math.max(-1, Math.min(1, controls.roll + autoRoll));
-        }
-      }
       plane = Physics.updatePlane(plane, controls, dt);
     }
 

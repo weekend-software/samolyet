@@ -22,7 +22,7 @@ Then open http://localhost:8080
 - **K** — decrease speed (min 30 m/s)
 - **Arrow keys / Space** — prevented from scrolling the page
 
-Flying slower than 60 m/s slowly drops altitude. Flying faster than 120 m/s adds increasing screen shake. When the next ring is far away, the plane steers toward it automatically (rate is f(distance)).
+Flying slower than 60 m/s slowly drops altitude. Flying faster than 120 m/s adds increasing screen shake.
 
 ## How it scores
 
