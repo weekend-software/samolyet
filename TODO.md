@@ -39,7 +39,7 @@
 - [x] Replace ring arrow with compass with A and D on the sides, compass also shows N direction arrow and ring arrow, it rotates on seeking maneurs
 - [x] Replace speed value with speedometer with I and K at the sides
 - [x] Replace score, rings and streak with some stylized radio / GPS device
-- [ ] Add "storm" areas with darker clouds, heavy reain and lighning bolts effects
+- [x] Add "storm" areas with darker clouds, heavy reain and lighning bolts effects
 - [ ] Make ring highlighted when course is correct (plane would cross it)
 - [x] Add some flying seagulls (with bird screaming sounds) over water blocks
 - [ ] Add traffic horn signals over city blocks
