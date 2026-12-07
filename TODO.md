@@ -51,6 +51,7 @@
 - [x] Add plane color selection on plane selection screen (light blue, dark blue, green, red, orange, purple, yellow)
 - [x] Add variable terrain: seas (with animated waves), cities (with dead simple 3d buildings) — waves removed for now
 - [x] Add notifications with text "radio communications" (e.g. "AX-512-F, this is radio tower NTK-51, please proceed to closest airport")
+- [ ] С прохождением каждого кольца добавляется 20% к текущему запасу сил и проигрывается победный звук "динь-дон"
 
 # Pilot fatigue + engine audio
 
