@@ -179,22 +179,97 @@
       vstab.position.set(0, 1.4, -4.4);
       group.add(vstab);
     } else {
-      // personal jet — sleek and long
+      // gulfstream g650er — long narrow wing, twin engines, low-profile cabin
+      // the one accent material is light glass for the canopy and headlights
+      var accent = new THREE.MeshLambertMaterial({ color: 0xd9e2ec, flatShading: true });
+
+      // fuselage + nose beak
       var fuselage = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.2, 9.5), mat);
       group.add(fuselage);
       var nose = new THREE.Mesh(new THREE.ConeGeometry(0.9, 3.6, 4), mat);
       nose.rotation.x = Math.PI / 2;
       nose.position.set(0, 0, 6.5);
       group.add(nose);
-      var wing = new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.25, 2.2), mat);
-      wing.position.set(0, 0, 0.4);
-      group.add(wing);
-      var tail = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.25, 1.6), dark);
-      tail.position.set(0, 0, -4.6);
-      group.add(tail);
-      var vstab = new THREE.Mesh(new THREE.BoxGeometry(0.25, 2.0, 1.5), dark);
-      vstab.position.set(0, 1.2, -4.6);
-      group.add(vstab);
+
+      // canopy hump and cabin window strip
+      var canopy = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.5, 2.4), accent);
+      canopy.position.set(0, 0.78, 2.1);
+      group.add(canopy);
+      var windowStrip = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.26, 4.6), dark);
+      windowStrip.position.set(0, 0.18, 0.6);
+      group.add(windowStrip);
+
+      // split wings + winglets
+      var leftWing = new THREE.Mesh(new THREE.BoxGeometry(4.9, 0.22, 2.1), mat);
+      leftWing.position.set(-3.05, -0.1, 0.55);
+      group.add(leftWing);
+      var rightWing = new THREE.Mesh(new THREE.BoxGeometry(4.9, 0.22, 2.1), mat);
+      rightWing.position.set(3.05, -0.1, 0.55);
+      group.add(rightWing);
+      var leftWinglet = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.15, 1.0), dark);
+      leftWinglet.position.set(-5.45, 0.45, 0.4);
+      group.add(leftWinglet);
+      var rightWinglet = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.15, 1.0), dark);
+      rightWinglet.position.set(5.45, 0.45, 0.4);
+      group.add(rightWinglet);
+
+      // belly/wing fairing bridging fuselage and wing root
+      var bellyFairing = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.42, 4.4), mat);
+      bellyFairing.position.set(0, -0.72, 0.65);
+      group.add(bellyFairing);
+
+      // twin engines under the fuselage, with intake rims
+      var leftEngine = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.36, 2.9, 10), mat);
+      leftEngine.rotation.x = Math.PI / 2;
+      leftEngine.position.set(-1.05, -0.75, 0.7);
+      group.add(leftEngine);
+      var leftRim = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.22, 10), dark);
+      leftRim.rotation.x = Math.PI / 2;
+      leftRim.position.set(-1.05, -0.75, 2.0);
+      group.add(leftRim);
+      var rightEngine = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.36, 2.9, 10), mat);
+      rightEngine.rotation.x = Math.PI / 2;
+      rightEngine.position.set(1.05, -0.75, 0.7);
+      group.add(rightEngine);
+      var rightRim = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.22, 10), dark);
+      rightRim.rotation.x = Math.PI / 2;
+      rightRim.position.set(1.05, -0.75, 2.0);
+      group.add(rightRim);
+
+      // horizontal stabilizer, vertical tail, elevator, tail cone
+      var stabilizer = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.2, 1.5), dark);
+      stabilizer.position.set(0, 0, -4.4);
+      group.add(stabilizer);
+      var vtail = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.0, 1.4), dark);
+      vtail.position.set(0, 1.1, -4.5);
+      group.add(vtail);
+      var elevator = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.16, 0.7), dark);
+      elevator.position.set(0, 0.05, -5.15);
+      group.add(elevator);
+      var tailCone = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.32, 1.7, 8), mat);
+      tailCone.rotation.x = Math.PI / 2;
+      tailCone.position.set(0, 0, -5.55);
+      group.add(tailCone);
+
+      // rear cargo cover + antennas (top line + wing)
+      var cargoCover = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.3, 2.4), dark);
+      cargoCover.position.set(0, 0.68, -2.6);
+      group.add(cargoCover);
+      var antenna1 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.5, 0.45), dark);
+      antenna1.position.set(0, 0.85, -0.9);
+      group.add(antenna1);
+      var antenna2 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.5, 0.35), dark);
+      antenna2.position.set(-3.4, 0.27, 0.5);
+      group.add(antenna2);
+
+      // headlight box at the nose + nose fairing probe
+      var headlight = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.2, 0.3), accent);
+      headlight.position.set(0, -0.2, 6.75);
+      group.add(headlight);
+      var noseFairing = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.3, 6), dark);
+      noseFairing.rotation.x = Math.PI / 2;
+      noseFairing.position.set(0, 0, 8.85);
+      group.add(noseFairing);
     }
     group.rotation.order = 'YXZ';
     return group;
