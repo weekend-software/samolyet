@@ -31,15 +31,17 @@
     /* Compass */
     #compass { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; background: rgba(10,16,28,0.72); border: 1px solid rgba(255,255,255,0.12); border-radius: 16px; padding: 10px 16px; }
     #compass .compass-side { font-size: 18px; font-weight: 800; color: #ffd700; text-shadow: 0 0 8px rgba(255,215,0,0.6); }
-    #compass-dial-wrap { position: relative; width: 92px; height: 92px; border-radius: 50%; background: radial-gradient(circle at 50% 40%, #1c2740, #0b1220 75%); border: 2px solid #3a4358; box-shadow: inset 0 0 14px rgba(0,0,0,0.8), 0 4px 12px rgba(0,0,0,0.5); }
+    #compass-dial-wrap { position: relative; width: 96px; height: 96px; border-radius: 50%; background: radial-gradient(circle at 50% 40%, #1c2740, #0b1220 75%); border: 2px solid #3a4358; box-shadow: inset 0 0 14px rgba(0,0,0,0.8), 0 4px 12px rgba(0,0,0,0.5); }
     #compass-dial { position: absolute; inset: 0; transition: transform 0.1s linear; }
-    #compass-dial .c-n, #compass-dial .c-s, #compass-dial .c-e, #compass-dial .c-w { position: absolute; left: 50%; top: 50%; font-size: 11px; font-weight: 800; color: #cbd5e1; transform-origin: 0 0; white-space: nowrap; }
-    #compass-dial .c-n { color: #ff6b6b; transform: rotate(0deg) translate(0, -34px); }
-    #compass-dial .c-e { transform: rotate(90deg) translate(0, -34px); }
-    #compass-dial .c-s { transform: rotate(180deg) translate(0, -34px); }
-    #compass-dial .c-w { transform: rotate(270deg) translate(0, -34px); }
-    #compass-nose { position: absolute; left: 50%; top: 3px; transform: translateX(-50%); color: #e2e8f0; font-size: 12px; text-shadow: 0 0 6px rgba(255,255,255,0.7); }
-    #compass-ring { position: absolute; left: 50%; top: 50%; transform-origin: 0 0; font-size: 20px; color: #ffd700; text-shadow: 0 0 8px rgba(255,215,0,0.9); transition: transform 0.1s linear; }
+    #compass-dial .c-n, #compass-dial .c-s, #compass-dial .c-e, #compass-dial .c-w, #compass-dial .c-tick { position: absolute; left: 50%; top: 50%; transform-origin: 0 0; }
+    #compass-dial .c-n, #compass-dial .c-s, #compass-dial .c-e, #compass-dial .c-w { font-size: 11px; font-weight: 800; color: #8fa0bd; white-space: nowrap; }
+    #compass-dial .c-n { color: #ff6b6b; transform: rotate(0deg) translate(0, -40px); }
+    #compass-dial .c-e { transform: rotate(90deg) translate(0, -40px); }
+    #compass-dial .c-s { transform: rotate(180deg) translate(0, -40px); }
+    #compass-dial .c-w { transform: rotate(270deg) translate(0, -40px); }
+    #compass-dial .c-tick { width: 2px; height: 6px; background: rgba(255,255,255,0.2); }
+    #compass-nose { position: absolute; left: 50%; top: 6px; transform: translateX(-50%); width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 12px solid #fff; filter: drop-shadow(0 0 4px rgba(255,255,255,0.8)); z-index: 10; }
+    #compass-ring { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; background: #ffd700; border-radius: 50%; transform-origin: 0 0; box-shadow: 0 0 10px #ffd700, 0 0 20px rgba(255,215,0,0.5); transition: transform 0.1s linear; z-index: 5; }
 
     /* Speedometer */
     #speedometer { position: absolute; bottom: 18px; left: 18px; display: flex; align-items: center; gap: 12px; background: rgba(10,16,28,0.72); border: 1px solid rgba(255,255,255,0.12); border-radius: 16px; padding: 10px 16px; }
@@ -152,10 +154,17 @@
       <div class="compass-side">A</div>
       <div id="compass-dial-wrap">
         <div id="compass-dial">
-          <span class="c-n">N</span><span class="c-e">E</span><span class="c-s">S</span><span class="c-w">W</span>
+          <span class="c-n">N</span>
+          <span class="c-e">E</span>
+          <span class="c-s">S</span>
+          <span class="c-w">W</span>
+          <span class="c-tick" style="transform: rotate(45deg) translate(0, -40px);"></span>
+          <span class="c-tick" style="transform: rotate(135deg) translate(0, -40px);"></span>
+          <span class="c-tick" style="transform: rotate(225deg) translate(0, -40px);"></span>
+          <span class="c-tick" style="transform: rotate(315deg) translate(0, -40px);"></span>
         </div>
-        <div id="compass-nose">▲</div>
-        <div id="compass-ring">▲</div>
+        <div id="compass-nose"></div>
+        <div id="compass-ring"></div>
       </div>
       <div class="compass-side">D</div>
     </div>

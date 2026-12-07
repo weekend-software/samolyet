@@ -44,7 +44,7 @@
     var ring = el('compass-ring');
     if (ring) {
       var bearing = state.arrowAngle || 0;
-      ring.style.transform = 'rotate(' + (-bearing) + 'deg) translate(0, -30px)';
+      ring.style.transform = 'rotate(' + (-bearing) + 'deg) translate(-4px, -44px)';
     }
 
     // Autopilot chip
