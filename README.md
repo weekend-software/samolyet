@@ -47,4 +47,5 @@ Pure logic modules (`src/logic/*.js`) are Three.js-free and unit-tested. The ren
 - `src/logic/rings.js` — ring route/collision/scoring (pure)
 - `src/logic/input.js` — keyboard state (pure)
 - `src/logic/fatigue.js` — pilot stamina depletion + pass-out thresholds (pure)
-- `src/audio.js` — Web Audio engine hum + yawn SFX
+- `src/logic/birds.js` — deterministic seagull flocks over sea chunks (pure)
+- `src/audio.js` — Web Audio engine hum, yawn and seagull SFX

@@ -22,6 +22,9 @@
   var nextYawnSec = 0;     // when the next yawn may begin
   var lastBlinkSec = 0;    // throttle of yawn blinks
   var lastSoundSec = 0;    // throttle of yawn SFX
+  var gullFlocks = {};     // sea chunk key -> { flock, group, parts }
+  var gullTime = 0;        // seconds, drives gull orbits + wing flap
+  var nextGullCrySec = 0;  // cooldown between gull cries
   // start point: center of chunk (0,0) — 8 fields x 120m = 960m, so 480m
   var START = { x: 480, y: 150, z: 480 };
   var screen = 'start'; // 'start' | 'select' | 'game'
@@ -271,6 +274,42 @@
     return group;
   }
 
+  function buildGullMesh() {
+    var group = new THREE.Group();
+    var bodyMat = new THREE.MeshLambertMaterial({ color: 0xf2f5f7, flatShading: true });
+    var wingMat = new THREE.MeshLambertMaterial({ color: 0xdde4ea, flatShading: true });
+
+    var body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.45, 2.0), bodyMat);
+    group.add(body);
+    var head = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.9, 4), bodyMat);
+    head.rotation.x = Math.PI / 2;
+    head.position.set(0, 0.05, 1.2);
+    group.add(head);
+    var tail = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.9, 4), wingMat);
+    tail.rotation.x = -Math.PI / 2;
+    tail.position.set(0, 0, -1.25);
+    group.add(tail);
+
+    // Wings pivot at the body so they can flap around the Z axis.
+    var left = new THREE.Group();
+    left.position.set(0.28, 0, 0.05);
+    var leftWing = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.08, 0.8), wingMat);
+    leftWing.position.set(1.1, 0, 0);
+    left.add(leftWing);
+    group.add(left);
+
+    var right = new THREE.Group();
+    right.position.set(-0.28, 0, 0.05);
+    var rightWing = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.08, 0.8), wingMat);
+    rightWing.position.set(-1.1, 0, 0);
+    right.add(rightWing);
+    group.add(right);
+
+    group.userData.leftWing = left;
+    group.userData.rightWing = right;
+    return group;
+  }
+
   function buildRing(ring) {
     var mat = new THREE.MeshLambertMaterial({ color: 0xffd700, emissive: 0x664400 });
     var mesh = new THREE.Mesh(new THREE.TorusGeometry(ring.radius, Rings.RING_THICKNESS, 8, 24), mat);
@@ -421,6 +460,70 @@
       scene.add(cloud);
       clouds.push(cloud);
     }
+  }
+
+  // Gulls only live over sea chunks. Flocks are deterministic per chunk, so
+  // they keep their formation as chunks scroll in and out around the plane.
+  function updateGulls(dt, planeState) {
+    gullTime += dt;
+    var size = Terrain.CHUNK_FIELDS * Terrain.FIELD_SIZE;
+    var chunks = Terrain.visibleChunks(planeState.pos);
+    var needed = new Set();
+    for (var i = 0; i < chunks.length; i++) {
+      var c = chunks[i];
+      if (Terrain.chunkRegion(c.ix, c.iz) !== 'sea') continue;
+      var key = c.ix + ',' + c.iz;
+      needed.add(key);
+      if (!gullFlocks[key]) {
+        var flock = Birds.flockForChunk(c.ix, c.iz, size);
+        var group = new THREE.Group();
+        var parts = [];
+        for (var b = 0; b < flock.birds.length; b++) {
+          var mesh = buildGullMesh();
+          mesh.scale.setScalar(0.85 + ((b * 37) % 30) / 100);
+          group.add(mesh);
+          parts.push({ mesh: mesh, bird: flock.birds[b] });
+        }
+        scene.add(group);
+        gullFlocks[key] = { flock: flock, group: group, parts: parts };
+      }
+    }
+    for (var oldKey in gullFlocks) {
+      if (!needed.has(oldKey)) {
+        scene.remove(gullFlocks[oldKey].group);
+        delete gullFlocks[oldKey];
+      }
+    }
+    for (var flockKey in gullFlocks) {
+      var entry = gullFlocks[flockKey];
+      for (var j = 0; j < entry.parts.length; j++) {
+        var part = entry.parts[j];
+        var p = Birds.birdPosition(part.bird, gullTime);
+        part.mesh.position.set(p.x, p.y, p.z);
+        part.mesh.rotation.y = p.heading;
+        var flap = p.flap * 0.8;
+        part.mesh.userData.leftWing.rotation.z = flap;
+        part.mesh.userData.rightWing.rotation.z = -flap;
+      }
+    }
+  }
+
+  // Play a gull cry now and then when the plane is near a flock.
+  function updateGullAudio(nowSec, planeState) {
+    if (!Sound.isReady() || nowSec < nextGullCrySec) return;
+    var audible = 850;
+    var nearest = Infinity;
+    for (var key in gullFlocks) {
+      var c = gullFlocks[key].flock.center;
+      var dx = c.x - planeState.pos.x;
+      var dz = c.z - planeState.pos.z;
+      var dist = Math.sqrt(dx * dx + dz * dz);
+      if (dist < nearest) nearest = dist;
+    }
+    if (nearest > audible) return;
+    var proximity = 1 - nearest / audible; // 0 far .. 1 close
+    Sound.playGull(0.35 + proximity * 0.65);
+    nextGullCrySec = nowSec + 3.5 + Math.random() * 4.5;
   }
 
   function updateRings(ringSetState) {
@@ -676,6 +779,8 @@
 
     updateTerrain(plane);
     updateClouds(plane);
+    updateGulls(dt, plane);
+    updateGullAudio(now / 1000, plane);
     updateRings(ringSet);
     updateRouteGuideRings(ringSet);
     updateCamera(plane);
@@ -808,6 +913,9 @@
     planeMesh = buildPlane(selectedType, selectedColor);
     scene.add(planeMesh);
     initParticles();
+    gullFlocks = {};
+    gullTime = 0;
+    nextGullCrySec = 0;
     lastTime = 0;
     requestAnimationFrame(loop);
   }

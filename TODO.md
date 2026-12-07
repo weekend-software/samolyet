@@ -41,7 +41,7 @@
 - [x] Replace score, rings and streak with some stylized radio / GPS device
 - [ ] Add "storm" areas with darker clouds, heavy reain and lighning bolts effects
 - [ ] Make ring highlighted when course is correct (plane would cross it)
-- [ ] Add some flying seagulls (with bird screaming sounds) over water blocks
+- [x] Add some flying seagulls (with bird screaming sounds) over water blocks
 - [ ] Add traffic horn signals over city blocks
 
 # Add meta game

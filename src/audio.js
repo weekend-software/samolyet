@@ -74,6 +74,50 @@
     osc.stop(t + 0.7);
   }
 
+  // One short gull scream: a squeal that slides down, band-passed so it reads
+  // as a bird rather than a raw oscillator.
+  function scheduleGullCry(start, volume) {
+    var osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    var osc2 = ctx.createOscillator();
+    osc2.type = 'square';
+    var filt = ctx.createBiquadFilter();
+    filt.type = 'bandpass';
+    filt.frequency.value = 1900;
+    filt.Q.value = 3;
+    var g = ctx.createGain();
+    g.gain.value = 0;
+    osc.connect(filt);
+    osc2.connect(filt);
+    filt.connect(g);
+    g.connect(ctx.destination);
+
+    osc.frequency.setValueAtTime(1500, start);
+    osc.frequency.linearRampToValueAtTime(2400, start + 0.05);
+    osc.frequency.linearRampToValueAtTime(900, start + 0.30);
+    osc2.frequency.setValueAtTime(1520, start);
+    osc2.frequency.linearRampToValueAtTime(2380, start + 0.05);
+    osc2.frequency.linearRampToValueAtTime(950, start + 0.30);
+
+    var peak = 0.055 + 0.05 * Math.max(0, Math.min(1, volume));
+    g.gain.linearRampToValueAtTime(peak, start + 0.03);
+    g.gain.linearRampToValueAtTime(0.0001, start + 0.34);
+
+    osc.start(start);
+    osc2.start(start);
+    osc.stop(start + 0.36);
+    osc2.stop(start + 0.36);
+  }
+
+  // A gull call is usually a quick double scream. `volume` is 0..1.
+  function playGull(volume) {
+    if (!enabled) return;
+    var v = volume == null ? 0.6 : Math.max(0, Math.min(1, volume));
+    var start = ctx.currentTime;
+    scheduleGullCry(start + 0.02, v);
+    scheduleGullCry(start + 0.24, v * 0.7);
+  }
+
   function suspend() { if (ctx && ctx.state === 'running') ctx.suspend(); }
   function resume() { if (ctx && ctx.state === 'suspended') ctx.resume(); }
 
@@ -81,6 +125,7 @@
     init: function () { return ensureContext(); },
     setEngineSpeed: setEngineSpeed,
     playYawn: playYawn,
+    playGull: playGull,
     suspend: suspend,
     resume: resume,
     isReady: function () { return enabled; }
