@@ -14,6 +14,8 @@
   var fps = 60;
   var uTurn = null;
   var pHeld = false;
+  var yHeld = false;
+  var autopilot = null;       // pure autopilot state (see Autopilot)
   var U_TURN_DURATION = 0.7;
   var fatigue = null;      // Fatigue state { energy, warned }
   var overlay = null;      // fatigue overlay element
@@ -55,7 +57,8 @@
     fatigue: 100,
     notification: null,
     notificationShowTimer: 0,
-    radioTimer: 10
+    radioTimer: 10,
+    autopilotEnabled: true
   };
 
   function initScene(canvas) {
@@ -843,14 +846,21 @@
     var dt = Math.min((now - lastTime) / 1000, 0.1);
     lastTime = now;
 
-    var controls = Input.getControls(inputState);
     var ring = ringSet.rings[0];
     var prevPos = { x: plane.pos.x, y: plane.pos.y, z: plane.pos.z };
     var exhausted = fatigue.energy <= 0;
+    var controls;
+    if (autopilot && autopilot.enabled && !exhausted && !uTurn) {
+      var autoOut = Autopilot.update(autopilot, plane, ring, dt);
+      controls = autoOut.controls;
+    } else {
+      controls = Input.getControls(inputState);
+    }
     if (exhausted) {
       // Passed out: no response to input. Level the wings, bleed off speed to
       // the minimum and settle into a gentle stall descent.
       uTurn = null;
+      if (autopilot) Autopilot.reset(autopilot);
       var outControls = { pitch: -0.08, roll: 0, speed: -1 };
       plane = Physics.updatePlane(plane, outControls, dt);
     } else if (uTurn) {
@@ -868,6 +878,7 @@
       Fatigue.restoreStamina(fatigue, 20);
       if (Sound.isReady()) Sound.playDingDong();
       Rings.advanceRing(ringSet, Math.random);
+      if (autopilot) Autopilot.reset(autopilot);
     }
 
     if (plane.pos.y <= 2 && !state.crashed) {
@@ -879,12 +890,14 @@
       Input.clearKeys(inputState);
       // The crash restores the pilot fully.
       Fatigue.resetFatigue(fatigue);
+      if (autopilot) Autopilot.reset(autopilot);
       setTimeout(function () { state.crashed = false; }, 1500);
     }
 
     // --- Pilot fatigue + engine audio ---
     Fatigue.updateFatigue(fatigue, dt);
     state.fatigue = fatigue.energy;
+    state.autopilotEnabled = !!(autopilot && autopilot.enabled);
     // Engine hum pitch follows speed (rises on throttle, falls when slowing).
     Sound.setEngineSpeed((plane.speed - Physics.MIN_SPEED) / (Physics.MAX_SPEED - Physics.MIN_SPEED));
 
@@ -1081,6 +1094,7 @@
     inputState = Input.createInputState();
     ringSet = Rings.createRingSet({ x: START.x, y: START.y, z: START.z });
     fatigue = Fatigue.createFatigueState();
+    autopilot = Autopilot.createState();
     overlay = document.getElementById('fatigue-overlay');
     // Audio must start from a user gesture; prime it here.
     Sound.init();
@@ -1126,6 +1140,21 @@
           if (code === 'Space' || code === 'Enter') { start(); return; }
         }
         return;
+      }
+      if (code === 'KeyY') {
+        if (down && !yHeld) {
+          if (autopilot) {
+            Autopilot.setEnabled(autopilot, !autopilot.enabled);
+          }
+        }
+        yHeld = !!down;
+        return;
+      }
+      // Any control key other than Y switches autopilot off; it must be
+      // re-enabled with Y.
+      if (down && (code === 'KeyW' || code === 'KeyS' || code === 'KeyA' || code === 'KeyD'
+                  || code === 'KeyI' || code === 'KeyK' || code === 'KeyP')) {
+        if (autopilot) Autopilot.setEnabled(autopilot, false);
       }
       if (code === 'KeyP') {
         if (down && !pHeld) startUTurn();

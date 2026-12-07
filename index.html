@@ -50,6 +50,11 @@
     #hud-speed small { font-size: 11px; color: #8fa0bd; }
 
     /* FPS counter */
+    #autopilot-chip { position: absolute; bottom: 18px; left: 310px; font-family: 'Courier New', monospace; font-size: 14px; font-weight: 800; letter-spacing: 1px; color: #8fa0bd; background: rgba(10,16,28,0.72); border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 9px 14px; }
+    #autopilot-chip.on { color: #4ade80; border-color: rgba(74,222,128,0.55); box-shadow: 0 0 12px rgba(74,222,128,0.25); }
+    #autopilot-chip.on .auto-key { color: #ffd700; }
+    #autopilot-chip .auto-key { display: inline-block; margin-right: 8px; min-width: 18px; text-align: center; padding: 2px 5px; background: #1a2438; border: 1px solid #3a4358; border-bottom-width: 3px; border-radius: 6px; }
+
     #fps { position: absolute; bottom: 14px; right: 16px; font-family: 'Courier New', monospace; font-size: 12px; color: #4ade80; background: rgba(10,16,28,0.72); border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; padding: 4px 9px; text-shadow: 0 0 6px rgba(74,222,128,0.5); }
 
     /* Fatigue / pilot stamina meter (right) */
@@ -68,7 +73,7 @@
     #hud-crash { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); color: #ff6b6b; font-weight: 700; font-size: 20px; display: none; text-shadow: 0 2px 8px rgba(0,0,0,0.7); }
 
     /* Start screen — hide flight devices while the menu is shown */
-    body.menu-mode #speedometer, body.menu-mode #altimeter, body.menu-mode #compass, body.menu-mode #gps-device, body.menu-mode #fatigue-meter { display: none; }
+    body.menu-mode #speedometer, body.menu-mode #autopilot-chip, body.menu-mode #altimeter, body.menu-mode #compass, body.menu-mode #gps-device, body.menu-mode #fatigue-meter { display: none; }
 
     /* Start screen — live game world behind (sky, ground, distant planes) */
     #start-screen { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 5vh 24px 4vh; background: linear-gradient(to bottom, rgba(11,18,32,0.55) 0%, rgba(11,18,32,0) 28%, rgba(11,18,32,0) 62%, rgba(11,18,32,0.55) 100%); font-family: system-ui, sans-serif; user-select: none; }
@@ -161,6 +166,7 @@
       </div>
       <div class="speed-side">I</div>
     </div>
+    <div id="autopilot-chip"><span class="auto-key">Y</span><span class="auto-label">AUTOPILOT ON</span></div>
 
     <div id="fps">60 FPS</div>
     <div id="hud-crash"></div>
@@ -175,6 +181,7 @@
           <li><span class="keys"><span class="key">A</span><span class="key">D</span></span><span class="caption">← YAW →</span></li>
           <li><span class="keys"><span class="key">I</span><span class="key">K</span></span><span class="caption">↑ ENGINES ↓</span></li>
           <li><span class="keys"><span class="key">P</span></span><span class="caption">U-TURN</span></li>
+          <li><span class="keys"><span class="key">Y</span></span><span class="caption">AUTOPILOT</span></li>
         </ul>
       </div>
     </div>
@@ -217,12 +224,13 @@
   <script src="src/logic/physics.js"></script>
   <script src="src/logic/terrain.js"></script>
   <script src="src/logic/rings.js"></script>
-  <script src="src/logic/input.js"></script>
+    <script src="src/logic/input.js"></script>
   <script src="src/logic/radio.js"></script>
   <script src="src/logic/fatigue.js"></script>
   <script src="src/logic/birds.js"></script>
   <script src="src/logic/storms.js"></script>
   <script src="src/logic/traffic.js"></script>
+  <script src="src/logic/autopilot.js"></script>
   <script src="src/hud.js"></script>
   <script src="src/audio.js"></script>
   <script src="src/game.js"></script>

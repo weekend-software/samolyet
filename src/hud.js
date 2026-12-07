@@ -30,6 +30,15 @@
       ring.style.transform = 'rotate(' + (-bearing) + 'deg) translate(0, -30px)';
     }
 
+    // Autopilot chip
+    var chip = el('autopilot-chip');
+    if (chip) {
+      var on = !!state.autopilotEnabled;
+      chip.classList.toggle('on', on);
+      var label = chip.querySelector('.auto-label');
+      if (label) label.textContent = on ? 'AUTOPILOT ON' : 'AUTOPILOT OFF';
+    }
+
     // Speedometer
     var speed = el('hud-speed');
     if (speed) speed.innerHTML = Math.round(state.speed) + ' <small>m/s</small>';
