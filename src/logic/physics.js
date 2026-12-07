@@ -51,7 +51,13 @@
     // toward MIN, neither falls back to CRUISE
     if (controls.speedTarget != null && isFinite(controls.speedTarget)) {
       var target = Math.max(MIN_SPEED, Math.min(MAX_SPEED, controls.speedTarget));
-      state.speed = approach(state.speed, target, 2.5 * dt);
+      if (target > state.speed) {
+        const remaining = MAX_SPEED - state.speed;
+        const gainRate = SPEED_GAIN_RATE * Math.sqrt(remaining);
+        state.speed = Math.min(target, state.speed + gainRate * dt);
+      } else {
+        state.speed = approach(state.speed, target, SPEED_APPROACH * dt);
+      }
     } else if (controls.speed > 0) {
       const remaining = MAX_SPEED - state.speed;
       if (remaining > 0) {

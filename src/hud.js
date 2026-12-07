@@ -26,7 +26,7 @@
     for (var i = 2000; i <= 10000; i += 1000) {
       html += '<div class="scale-tick" style="top: ' + (-getPosition(i)) + 'px"><span class="scale-num">' + i + '</span></div>';
     }
-    scale.innerHTML = html;
+    scale.innerHTML = '<div id="next-ring-marker" class="next-ring-marker"></div>' + html;
   }
 
   function update(state) {
@@ -61,12 +61,26 @@
     if (alt) alt.textContent = Math.round(state.altitude) + 'm';
     var marker = el('alt-marker');
     var scale = el('alt-scale');
+    var nextMarker = el('next-ring-marker');
     if (marker && scale) {
       // We want the tick at getPosition(state.altitude) to be at 85px.
       // Since ticks are at -getPosition(h), we want -getPosition(state.altitude) + Y = 85.
       // So Y = 85 + getPosition(state.altitude).
       var Y = 85 + getPosition(state.altitude);
       scale.style.transform = 'translateY(' + Y + 'px)';
+    }
+    if (nextMarker && scale && state.nextRing) {
+      var nextH = state.nextRing.center.y;
+      // Marker is inside the translated scale, so its track-coord is
+      // Y - getPosition(nextH). Clamp it to the visible track (0..170px)
+      // so the ring altitude is always visible even when out of range.
+      var trackCoord = 85 + getPosition(state.altitude) - getPosition(nextH);
+      var clamped = Math.max(2, Math.min(166, trackCoord));
+      nextMarker.style.top = (clamped - (85 + getPosition(state.altitude))) + 'px';
+      nextMarker.style.opacity = (clamped !== trackCoord) ? '0.35' : '0.9';
+      nextMarker.style.display = 'block';
+    } else if (nextMarker) {
+      nextMarker.style.display = 'none';
     }
 
     // Compass — dial rotates with heading, ring arrow points at the ring
