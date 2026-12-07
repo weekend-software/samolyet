@@ -253,6 +253,58 @@
     osc.stop(now + 1.25);
   }
 
+
+  // A rare, deep ship horn — a low "туу-уу" for large vessels.
+  // `volume` is 0..1.
+  function playShipHorn(volume) {
+    if (!enabled) return;
+    var v = volume == null ? 0.5 : Math.max(0, Math.min(1, volume));
+    if (v <= 0) return;
+    var now = ctx.currentTime;
+    var osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(96, now);
+    osc.frequency.setValueAtTime(110, now + 0.12);
+    osc.frequency.linearRampToValueAtTime(92, now + 0.95);
+    var filt = ctx.createBiquadFilter();
+    filt.type = 'lowpass';
+    filt.frequency.value = 320;
+    var g = ctx.createGain();
+    g.gain.setValueAtTime(0, now);
+    g.gain.linearRampToValueAtTime(0.16 * v, now + 0.09);
+    g.gain.setValueAtTime(0.16 * v, now + 0.75);
+    g.gain.linearRampToValueAtTime(0.001, now + 1.05);
+    osc.connect(filt);
+    filt.connect(g);
+    g.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 1.1);
+  }
+
+  // A small pleasure boat's "party" jingle — a happy ascending arpeggio.
+  // `volume` is 0..1.
+  function playPleasureJingle(volume) {
+    if (!enabled) return;
+    var v = volume == null ? 0.5 : Math.max(0, Math.min(1, volume));
+    if (v <= 0) return;
+    var now = ctx.currentTime;
+    var notes = [659, 784, 988, 1319];
+    for (var i = 0; i < notes.length; i++) {
+      var t = now + i * 0.14;
+      var osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(notes[i], t);
+      var g = ctx.createGain();
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(0.09 * v, t + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.20);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.24);
+    }
+  }
+
   function suspend() { if (ctx && ctx.state === 'running') ctx.suspend(); }
   function resume() { if (ctx && ctx.state === 'suspended') ctx.resume(); }
 
@@ -265,6 +317,8 @@
     playDingDong: playDingDong,
     playMayday: playMayday,
     playRadioComms: playRadioComms,
+    playShipHorn: playShipHorn,
+    playPleasureJingle: playPleasureJingle,
     suspend: suspend,
     resume: resume,
     isReady: function () { return enabled; }

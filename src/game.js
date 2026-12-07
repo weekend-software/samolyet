@@ -21,6 +21,8 @@
   var overlay = null;      // fatigue overlay element
   var gullFlocks = {};     // sea chunk key -> { flock, group, parts }
   var gullTime = 0;        // seconds, drives gull orbits + wing flap
+  var shipFlocks = {};     // sea chunk key -> { ships, parts, group, nextSoundSec }
+  var shipTime = 0;        // seconds, drives ship rocking
   var nextGullCrySec = 0;  // cooldown between gull cries
   var nextHornSec = 5 + Math.random() * 9;
   var maydayCooldown = 0.0;
@@ -309,6 +311,66 @@
 
     group.userData.leftWing = left;
     group.userData.rightWing = right;
+    return group;
+  }
+
+
+  function buildShipMesh(type, colorHex) {
+    var group = new THREE.Group();
+    var mat = new THREE.MeshLambertMaterial({ color: colorHex, flatShading: true });
+    var dark = new THREE.MeshLambertMaterial({ color: 0x2c3e50, flatShading: true });
+    var white = new THREE.MeshLambertMaterial({ color: 0xf1f5f9, flatShading: true });
+
+    if (type === 'bulk') {
+      // long hull + raised hold blocks
+      var hull = new THREE.Mesh(new THREE.BoxGeometry(5.5, 2.6, 22), mat);
+      hull.position.set(0, 1.3, 0);
+      group.add(hull);
+      var superstructure = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.2, 3.4), white);
+      superstructure.position.set(0, 3.7, -8.6);
+      group.add(superstructure);
+      for (var i = 0; i < 4; i++) {
+        var hold = new THREE.Mesh(new THREE.BoxGeometry(4.6, 1.8, 3.6), mat);
+        hold.position.set(0, 3.5, -4.2 + i * 3.4);
+        group.add(hold);
+      }
+    } else if (type === 'passenger') {
+      // hull + white cabin with a window strip
+      var hull = new THREE.Mesh(new THREE.BoxGeometry(5.2, 2.4, 17), mat);
+      hull.position.set(0, 1.2, 0);
+      group.add(hull);
+      var cabin = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.6, 11), white);
+      cabin.position.set(0, 3.7, 0);
+      group.add(cabin);
+      var windows = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.7, 10.2), dark);
+      windows.position.set(0, 4.1, 0);
+      group.add(windows);
+      var bow = new THREE.Mesh(new THREE.ConeGeometry(2.3, 5, 4), mat);
+      bow.rotation.y = Math.PI / 4;
+      bow.rotation.x = Math.PI / 2;
+      bow.position.set(0, 1.2, 10.6);
+      group.add(bow);
+    } else {
+      // pleasure boat — small cabin + mast
+      var hull = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.6, 10), mat);
+      hull.position.set(0, 0.8, 0);
+      group.add(hull);
+      var bow = new THREE.Mesh(new THREE.ConeGeometry(1.5, 3.4, 4), mat);
+      bow.rotation.y = Math.PI / 4;
+      bow.rotation.x = Math.PI / 2;
+      bow.position.set(0, 0.8, 6.4);
+      group.add(bow);
+      var cabin = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.7, 4.6), white);
+      cabin.position.set(0, 2.5, -0.6);
+      group.add(cabin);
+      var mast = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 5.2, 6), dark);
+      mast.position.set(0, 5.6, 1.2);
+      group.add(mast);
+      var sail = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.1, 2.2), white);
+      sail.position.set(0, 4.6, 1.2);
+      group.add(sail);
+    }
+    group.rotation.order = 'YXZ';
     return group;
   }
 
@@ -683,6 +745,83 @@
     nextGullCrySec = nowSec + 7.0 + Math.random() * 9.0;
   }
 
+
+  // Ships live over sea chunks only, rocking gently in place.
+  // Rare sounds: low horn for large vessels, jingle for the small pleasure boat.
+  function updateShips(dt, planeState) {
+    shipTime += dt;
+    var nowSec = shipTime;
+    var size = Terrain.CHUNK_FIELDS * Terrain.FIELD_SIZE;
+    var chunks = Terrain.visibleChunks(planeState.pos);
+    var needed = new Set();
+    for (var i = 0; i < chunks.length; i++) {
+      var c = chunks[i];
+      if (Terrain.chunkRegion(c.ix, c.iz) !== 'sea') continue;
+      var key = c.ix + ',' + c.iz;
+      needed.add(key);
+      if (!shipFlocks[key]) {
+        var ships = Ships.shipsForChunk(c.ix, c.iz, size);
+        var group = new THREE.Group();
+        var parts = [];
+        for (var k = 0; k < ships.length; k++) {
+          var ship = ships[k];
+          var colorHex = colors[ship.colorIndex] || colors[0];
+          var mesh = buildShipMesh(ship.type, colorHex);
+          mesh.position.set(ship.x, 0, ship.z);
+          mesh.rotation.y = ship.heading;
+          group.add(mesh);
+          parts.push({ mesh: mesh, ship: ship });
+        }
+        scene.add(group);
+        shipFlocks[key] = { ships: ships, parts: parts, group: group, nextSoundSec: nowSec + 4 + Math.random() * 20 };
+      }
+    }
+    for (var oldKey in shipFlocks) {
+      if (!needed.has(oldKey)) {
+        scene.remove(shipFlocks[oldKey].group);
+        delete shipFlocks[oldKey];
+      }
+    }
+    for (var shipKey in shipFlocks) {
+      var entry = shipFlocks[shipKey];
+      for (var j = 0; j < entry.parts.length; j++) {
+        var part = entry.parts[j];
+        var ship = part.ship;
+        var t = shipTime;
+        part.mesh.position.y = Math.sin(t * ship.bobSpeed + ship.phase) * ship.bobAmp * 0.5;
+        part.mesh.rotation.z = Math.sin(t * ship.rollSpeed + ship.phase) * ship.rollAmp;
+        part.mesh.rotation.x = Math.sin(t * ship.pitchSpeed + ship.phase * 1.3) * ship.pitchAmp;
+      }
+      // Rare sound, distance-scaled.
+      var cx = 0, cz = 0, count = 0;
+      for (var p = 0; p < entry.parts.length; p++) {
+        cx += entry.parts[p].ship.x;
+        cz += entry.parts[p].ship.z;
+        count++;
+      }
+      if (count > 0) {
+        cx /= count; cz /= count;
+        var dx = cx - planeState.pos.x;
+        var dz = cz - planeState.pos.z;
+        var dist = Math.sqrt(dx * dx + dz * dz);
+        if (dist < 900 && nowSec >= entry.nextSoundSec) {
+          var anyPleasure = false, hasLarge = false;
+          for (var q = 0; q < entry.parts.length; q++) {
+            if (entry.parts[q].ship.type === 'pleasure') anyPleasure = true;
+            else hasLarge = true;
+          }
+          var proximity = 1 - dist / 900;
+          var vol = Math.max(0.15, proximity);
+          if (hasLarge) Sound.playShipHorn(vol);
+          else if (anyPleasure) Sound.playPleasureJingle(vol);
+          entry.nextSoundSec = nowSec + 18 + Math.random() * 24;
+        }
+      } else {
+        entry.nextSoundSec = nowSec + 20;
+      }
+    }
+  }
+
   function updateRings(ringSetState) {
     var needed = new Set();
     for (var i = 0; i < ringSetState.rings.length; i++) {
@@ -937,6 +1076,7 @@
     updateGulls(dt, plane);
     updateGullAudio(now / 1000, plane);
     updateCityHorn(now / 1000, plane);
+    updateShips(dt, plane);
 
     // mayday alarm while falling at very low speed
     if (plane.speed < 35 && !state.crashed) {
@@ -1083,6 +1223,8 @@
     initParticles();
     gullFlocks = {};
     gullTime = 0;
+    shipFlocks = {};
+    shipTime = 0;
     nextGullCrySec = 0;
     nextHornSec = 5 + Math.random() * 9;
     maydayCooldown = 0;
