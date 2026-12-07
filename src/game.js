@@ -25,6 +25,8 @@
   var gullFlocks = {};     // sea chunk key -> { flock, group, parts }
   var gullTime = 0;        // seconds, drives gull orbits + wing flap
   var nextGullCrySec = 0;  // cooldown between gull cries
+  var stormState = null;   // pure storm-cell state (see Storms)
+  var stormOverlays = {};  // cell id -> { group, cloudMat, rainPoints, rainPositions, bolt, boltAge, nextLightningAt }
   // start point: center of chunk (0,0) — 8 fields x 120m = 960m, so 480m
   var START = { x: 480, y: 150, z: 480 };
   var screen = 'start'; // 'start' | 'select' | 'game'
@@ -462,6 +464,147 @@
     }
   }
 
+  // --- Storm cells ---
+  function buildStormCloud(radius) {
+    var group = new THREE.Group();
+    var mat = new THREE.MeshLambertMaterial({ color: 0x40414a, flatShading: true, transparent: true, opacity: 0.95 });
+    var n = 6 + Math.floor(Math.random() * 3);
+    for (var i = 0; i < n; i++) {
+      var r = 7 + Math.random() * 8;
+      var blob = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), mat);
+      blob.position.set((Math.random() - 0.5) * radius * 0.55, 170 + (Math.random() - 0.5) * 26, (Math.random() - 0.5) * radius * 0.55);
+      blob.scale.set(1.5, 0.62, 1.3);
+      group.add(blob);
+    }
+    group.userData.mat = mat;
+    return group;
+  }
+
+  function buildRainPoints(radius) {
+    var count = 500;
+    var positions = new Float32Array(count * 3);
+    for (var i = 0; i < count; i++) {
+      var angle = Math.random() * Math.PI * 2;
+      var dist = Math.sqrt(Math.random()) * radius;
+      positions[i * 3] = Math.cos(angle) * dist;
+      positions[i * 3 + 1] = Math.random() * 170;
+      positions[i * 3 + 2] = Math.sin(angle) * dist;
+    }
+    var geom = new THREE.BufferGeometry();
+    geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    var mat = new THREE.PointsMaterial({ color: 0x9db3c8, size: 1.9, transparent: true, opacity: 0.85, depthWrite: false, sizeAttenuation: true });
+    var points = new THREE.Points(geom, mat);
+    points.frustumCulled = false;
+    return points;
+  }
+
+  function buildLightningBolt(radius) {
+    var geom = new THREE.BufferGeometry().setFromPoints(randomBoltPoints(radius));
+    var mat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95 });
+    var bolt = new THREE.Line(geom, mat);
+    bolt.visible = false;
+    bolt.frustumCulled = false;
+    return bolt;
+  }
+
+  function createStormOverlay(cell) {
+    var group = new THREE.Group();
+    group.position.set(cell.x, 0, cell.z);
+    var cloudGroup = buildStormCloud(cell.radius);
+    group.add(cloudGroup);
+    var rain = buildRainPoints(cell.radius);
+    group.add(rain);
+    var bolt = buildLightningBolt(cell.radius);
+    group.add(bolt);
+    scene.add(group);
+    stormOverlays[cell.id] = {
+      group: group,
+      cloudMat: cloudGroup.userData.mat,
+      rain: rain,
+      rainPositions: rain.geometry.attributes.position.array,
+      rainCount: rain.geometry.attributes.position.count,
+      bolt: bolt,
+      boltAge: 0,
+      nextLightningAt: 0.4 + Math.random() * 2.2
+    };
+  }
+
+  function disposeStormOverlay(ov) {
+    scene.remove(ov.group);
+    ov.group.traverse(function (obj) {
+      if (obj.geometry) obj.geometry.dispose();
+      if (obj.material) {
+        if (obj.material.dispose) obj.material.dispose();
+      }
+    });
+  }
+
+  function updateStorms(dt, planeState) {
+    if (!stormState) stormState = Storms.createState();
+    Storms.update(stormState, dt, Math.random, planeState.pos);
+    var activeIds = new Set();
+    for (var i = 0; i < stormState.cells.length; i++) {
+      var cell = stormState.cells[i];
+      activeIds.add(cell.id);
+      var ov = stormOverlays[cell.id];
+      if (!ov) {
+        createStormOverlay(cell);
+        ov = stormOverlays[cell.id];
+      }
+      var remaining = cell.life - cell.age;
+      var fade = Math.max(0, Math.min(1, remaining / 4));
+      ov.cloudMat.opacity = 0.95 * fade;
+      ov.rain.material.opacity = 0.85 * fade;
+      ov.bolt.visible = ov.boltAge > 0;
+      if (ov.boltAge > 0) {
+        ov.boltAge -= dt;
+        ov.bolt.visible = ov.boltAge > 0;
+      }
+      // light rain update
+      var pos = ov.rainPositions;
+      for (var j = 0; j < ov.rainCount; j++) {
+        var y = pos[j * 3 + 1] - 200 * dt;
+        if (y < 0) y = 170;
+        pos[j * 3 + 1] = y;
+      }
+      ov.rain.geometry.attributes.position.needsUpdate = true;
+      // lightning trigger
+      ov.nextLightningAt -= dt;
+      if (ov.nextLightningAt <= 0) {
+        ov.nextLightningAt = 1.2 + Math.random() * 1.8;
+        if (Math.random() < 0.6) {
+          ov.bolt.geometry.dispose();
+          ov.bolt.geometry = new THREE.BufferGeometry().setFromPoints(
+            randomBoltPoints(cell.radius)
+          );
+          ov.boltAge = 0.12;
+        }
+      }
+    }
+    for (var id in stormOverlays) {
+      var iid = parseInt(id, 10);
+      if (!activeIds.has(iid)) {
+        disposeStormOverlay(stormOverlays[id]);
+        delete stormOverlays[id];
+      }
+    }
+  }
+
+  function randomBoltPoints(radius) {
+    var points = [];
+    var x = (Math.random() - 0.5) * radius * 0.6;
+    var z = (Math.random() - 0.5) * radius * 0.6;
+    var y = 190;
+    while (y > 0) {
+      points.push(new THREE.Vector3(x, y, z));
+      y -= 20 + Math.random() * 18;
+      x += (Math.random() - 0.5) * 30;
+      z += (Math.random() - 0.5) * 30;
+    }
+    points.push(new THREE.Vector3(x, 0, z));
+    return points;
+  }
+
   // Gulls only live over sea chunks. Flocks are deterministic per chunk, so
   // they keep their formation as chunks scroll in and out around the plane.
   function updateGulls(dt, planeState) {
@@ -779,6 +922,7 @@
 
     updateTerrain(plane);
     updateClouds(plane);
+    updateStorms(dt, plane);
     updateGulls(dt, plane);
     updateGullAudio(now / 1000, plane);
     updateRings(ringSet);
@@ -916,6 +1060,12 @@
     gullFlocks = {};
     gullTime = 0;
     nextGullCrySec = 0;
+    stormState = Storms.createState();
+    var sids = Object.keys(stormOverlays);
+    for (var si = 0; si < sids.length; si++) {
+      disposeStormOverlay(stormOverlays[sids[si]]);
+      delete stormOverlays[sids[si]];
+    }
     lastTime = 0;
     requestAnimationFrame(loop);
   }
