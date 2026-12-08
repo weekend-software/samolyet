@@ -331,97 +331,162 @@
       group.add(rearAntenna);
     } else {
 
-      // gulfstream g650er — long narrow wing, twin engines, low-profile cabin
-      // the one accent material is light glass for the canopy and headlights
+      // gulfstream g650er — business jet redrawn from scratch: hand-lofted
+      // fuselage, extruded swept wing with raked tips, rear-flank engines,
+      // conventional tail, cabin window strips, no landing gear
+      // accent material is light glass for the windshield
       var accent = new THREE.MeshLambertMaterial({ color: 0xd9e2ec, flatShading: true });
 
-      // fuselage + nose beak
-      var fuselage = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.2, 9.5), mat);
+      // fuselage — custom loft: circular sections stacked along z with a sharp
+      // nose taper and a slim tail cone, both ends capped with vertex fans
+      var SEGS = 12;
+      var sections = [
+        [7.10, 0.03], [6.40, 0.24], [5.40, 0.44], [4.20, 0.58], [2.60, 0.68],
+        [0.80, 0.72], [-1.20, 0.71], [-3.00, 0.66], [-4.80, 0.55], [-6.20, 0.34],
+        [-7.10, 0.15]
+      ];
+      var loftPos = [];
+      var loftIdx = [];
+      var si, ai, ang, q0, q1;
+      for (si = 0; si < sections.length; si++) {
+        for (ai = 0; ai < SEGS; ai++) {
+          ang = (ai / SEGS) * Math.PI * 2;
+          loftPos.push(Math.cos(ang) * sections[si][1], Math.sin(ang) * sections[si][1], sections[si][0]);
+        }
+      }
+      for (si = 0; si < sections.length - 1; si++) {
+        for (ai = 0; ai < SEGS; ai++) {
+          q0 = si * SEGS + ai;
+          q1 = si * SEGS + (ai + 1) % SEGS;
+          loftIdx.push(q0, q1 + SEGS, q1);
+          loftIdx.push(q0, q0 + SEGS, q1 + SEGS);
+        }
+      }
+      // nose cap: fan from the tip vertex onto the first ring (faces +z)
+      var noseTip = loftPos.length / 3;
+      loftPos.push(0, 0, sections[0][0] + 0.12);
+      for (ai = 0; ai < SEGS; ai++) {
+        loftIdx.push(noseTip, ai, (ai + 1) % SEGS);
+      }
+      // tail cap: fan from the axis vertex onto the last ring (faces -z)
+      var tailRing = (sections.length - 1) * SEGS;
+      var tailApex = loftPos.length / 3;
+      loftPos.push(0, 0, sections[sections.length - 1][0]);
+      for (ai = 0; ai < SEGS; ai++) {
+        loftIdx.push(tailApex, tailRing + (ai + 1) % SEGS, tailRing + ai);
+      }
+      var fusGeo = new THREE.BufferGeometry();
+      fusGeo.setAttribute('position', new THREE.Float32BufferAttribute(loftPos, 3));
+      fusGeo.setIndex(loftIdx);
+      fusGeo.computeVertexNormals();
+      var fuselage = new THREE.Mesh(fusGeo, mat);
       group.add(fuselage);
-      var nose = new THREE.Mesh(new THREE.ConeGeometry(0.9, 3.6, 4), mat);
-      nose.rotation.x = Math.PI / 2;
-      nose.position.set(0, 0, 6.5);
-      group.add(nose);
 
-      // canopy hump and cabin window strip
-      var canopy = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.5, 2.4), accent);
-      canopy.position.set(0, 0.78, 2.1);
-      group.add(canopy);
-      var windowStrip = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.26, 4.6), dark);
-      windowStrip.position.set(0, 0.18, 0.6);
-      group.add(windowStrip);
+      // raked windshield panel wrapping the upper nose taper
+      var windshield = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.24, 1.0), accent);
+      windshield.position.set(0, 0.46, 4.85);
+      windshield.rotation.x = 0.42;
+      group.add(windshield);
 
-      // split wings + winglets
-      var leftWing = new THREE.Mesh(new THREE.BoxGeometry(4.9, 0.22, 2.1), mat);
-      leftWing.position.set(-3.05, -0.1, 0.55);
-      group.add(leftWing);
-      var rightWing = new THREE.Mesh(new THREE.BoxGeometry(4.9, 0.22, 2.1), mat);
-      rightWing.position.set(3.05, -0.1, 0.55);
-      group.add(rightWing);
-      var leftWinglet = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.15, 1.0), dark);
-      leftWinglet.position.set(-5.45, 0.45, 0.4);
-      group.add(leftWinglet);
-      var rightWinglet = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.15, 1.0), dark);
-      rightWinglet.position.set(5.45, 0.45, 0.4);
-      group.add(rightWinglet);
+      // cabin window strips hugging both fuselage flanks
+      var stripGeo = new THREE.BoxGeometry(0.10, 0.20, 3.6);
+      var stripL = new THREE.Mesh(stripGeo, dark);
+      stripL.position.set(-0.68, 0.12, 0.90);
+      group.add(stripL);
+      var stripR = new THREE.Mesh(stripGeo, dark);
+      stripR.position.set(0.68, 0.12, 0.90);
+      group.add(stripR);
 
-      // belly/wing fairing bridging fuselage and wing root
-      var bellyFairing = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.42, 4.4), mat);
-      bellyFairing.position.set(0, -0.72, 0.65);
+      // main wing — one extruded planform: moderate sweep with long raked tips
+      // (slanted chord extensions at the tips), no vertical winglets; the shape
+      // lives in XY and extrudes along +Z, laid flat so shape-y maps to world-z
+      var wingShape = new THREE.Shape();
+      wingShape.moveTo(0.55, 1.70);
+      wingShape.lineTo(6.00, -0.80);
+      wingShape.lineTo(6.60, -1.75);
+      wingShape.lineTo(0.55, -1.50);
+      wingShape.lineTo(-0.55, -1.50);
+      wingShape.lineTo(-6.60, -1.75);
+      wingShape.lineTo(-6.00, -0.80);
+      wingShape.lineTo(-0.55, 1.70);
+      wingShape.closePath();
+      var wing = new THREE.Mesh(
+        new THREE.ExtrudeGeometry(wingShape, { depth: 0.18, bevelEnabled: false }), mat);
+      wing.rotation.x = Math.PI / 2;
+      wing.position.set(0, -0.28, 0.15);
+      group.add(wing);
+
+      // belly fairing blending the cabin underside into the wing box
+      var bellyFairing = new THREE.Mesh(new THREE.BoxGeometry(1.00, 0.34, 3.8), mat);
+      bellyFairing.position.set(0, -0.60, 0.30);
       group.add(bellyFairing);
 
-      // twin engines under the fuselage, with intake rims
-      var leftEngine = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.36, 2.9, 10), mat);
-      leftEngine.rotation.x = Math.PI / 2;
-      leftEngine.position.set(-1.05, -0.75, 0.7);
-      group.add(leftEngine);
-      var leftRim = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.22, 10), dark);
-      leftRim.rotation.x = Math.PI / 2;
-      leftRim.position.set(-1.05, -0.75, 2.0);
-      group.add(leftRim);
-      var rightEngine = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.36, 2.9, 10), mat);
-      rightEngine.rotation.x = Math.PI / 2;
-      rightEngine.position.set(1.05, -0.75, 0.7);
-      group.add(rightEngine);
-      var rightRim = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.22, 10), dark);
-      rightRim.rotation.x = Math.PI / 2;
-      rightRim.position.set(1.05, -0.75, 2.0);
-      group.add(rightRim);
+      // twin engines on the rear fuselage flanks: tapered nacelles with dark
+      // intake discs ahead and nozzles trailing aft of the tail cone line
+      var nacelleGeo = new THREE.CylinderGeometry(0.32, 0.25, 2.5, 10);
+      var intakeGeo = new THREE.CylinderGeometry(0.27, 0.27, 0.14, 10);
+      var nozzleGeo = new THREE.CylinderGeometry(0.21, 0.16, 0.5, 8);
 
-      // horizontal stabilizer, vertical tail, elevator, tail cone
-      var stabilizer = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.2, 1.5), dark);
-      stabilizer.position.set(0, 0, -4.4);
-      group.add(stabilizer);
-      var vtail = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.0, 1.4), dark);
-      vtail.position.set(0, 1.1, -4.5);
-      group.add(vtail);
-      var elevator = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.16, 0.7), dark);
-      elevator.position.set(0, 0.05, -5.15);
-      group.add(elevator);
-      var tailCone = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.32, 1.7, 8), mat);
-      tailCone.rotation.x = Math.PI / 2;
-      tailCone.position.set(0, 0, -5.55);
-      group.add(tailCone);
+      var nacelleL = new THREE.Mesh(nacelleGeo, mat);
+      nacelleL.rotation.x = Math.PI / 2;
+      nacelleL.position.set(-0.82, -0.02, -3.55);
+      group.add(nacelleL);
+      var intakeL = new THREE.Mesh(intakeGeo, dark);
+      intakeL.rotation.x = Math.PI / 2;
+      intakeL.position.set(-0.82, -0.02, -2.30);
+      group.add(intakeL);
+      var nozzleL = new THREE.Mesh(nozzleGeo, dark);
+      nozzleL.rotation.x = Math.PI / 2;
+      nozzleL.position.set(-0.82, -0.02, -4.95);
+      group.add(nozzleL);
 
-      // rear cargo cover + antennas (top line + wing)
-      var cargoCover = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.3, 2.4), dark);
-      cargoCover.position.set(0, 0.68, -2.6);
-      group.add(cargoCover);
-      var antenna1 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.5, 0.45), dark);
-      antenna1.position.set(0, 0.85, -0.9);
-      group.add(antenna1);
-      var antenna2 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.5, 0.35), dark);
-      antenna2.position.set(-3.4, 0.27, 0.5);
-      group.add(antenna2);
+      var nacelleR = new THREE.Mesh(nacelleGeo, mat);
+      nacelleR.rotation.x = Math.PI / 2;
+      nacelleR.position.set(0.82, -0.02, -3.55);
+      group.add(nacelleR);
+      var intakeR = new THREE.Mesh(intakeGeo, dark);
+      intakeR.rotation.x = Math.PI / 2;
+      intakeR.position.set(0.82, -0.02, -2.30);
+      group.add(intakeR);
+      var nozzleR = new THREE.Mesh(nozzleGeo, dark);
+      nozzleR.rotation.x = Math.PI / 2;
+      nozzleR.position.set(0.82, -0.02, -4.95);
+      group.add(nozzleR);
 
-      // headlight box at the nose + nose fairing probe
-      var headlight = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.2, 0.3), accent);
-      headlight.position.set(0, -0.2, 6.75);
-      group.add(headlight);
-      var noseFairing = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.3, 6), dark);
-      noseFairing.rotation.x = Math.PI / 2;
-      noseFairing.position.set(0, 0, 8.85);
-      group.add(noseFairing);
+      // vertical stabilizer — extruded swept fin with a clipped tip
+      var finShape = new THREE.Shape();
+      finShape.moveTo(0.10, 0.00);
+      finShape.lineTo(-1.05, 2.20);
+      finShape.lineTo(-1.55, 2.20);
+      finShape.lineTo(-1.40, 0.00);
+      finShape.closePath();
+      var fin = new THREE.Mesh(
+        new THREE.ExtrudeGeometry(finShape, { depth: 0.16, bevelEnabled: false }), mat);
+      fin.rotation.y = -Math.PI / 2;
+      fin.position.set(0.08, 0.18, -5.30);
+      group.add(fin);
+
+      // horizontal stabilizer — two swept panels meeting at the fin base
+      var stabGeo = new THREE.BoxGeometry(2.8, 0.14, 1.0);
+      var stabL = new THREE.Mesh(stabGeo, mat);
+      stabL.position.set(-1.45, 0.30, -5.80);
+      stabL.rotation.y = -0.5;
+      group.add(stabL);
+      var stabR = new THREE.Mesh(stabGeo, mat);
+      stabR.position.set(1.45, 0.30, -5.80);
+      stabR.rotation.y = 0.5;
+      group.add(stabR);
+
+      // dorsal satcom antenna on the spine
+      var antenna = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.34, 0.55), dark);
+      antenna.position.set(0, 0.80, -1.60);
+      group.add(antenna);
+
+      // apu exhaust cone protruding from the tail tip
+      var apu = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.06, 0.6, 8), dark);
+      apu.rotation.x = Math.PI / 2;
+      apu.position.set(0, 0, -7.25);
+      group.add(apu);
     }
     group.rotation.order = 'YXZ';
     return group;
