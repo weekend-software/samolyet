@@ -1,5 +1,11 @@
 # SAMOLYET - TODO
 
+## Camera orbit + planet surface polish (2026-12-08)
+
+- [x] Orbit camera around the plane while holding LMB and dragging (yaw around the radial up + pitch; camera kept above the surface, view centres on the plane as the orbit grows)
+- [x] "C" eases the camera back to the default chase view (orbit persists after releasing LMB)
+- [x] Hex tiles hug the planet: dark inner sphere raised from R−6 to R−1.5 (96×64 segments) so tiles no longer float above it, seam inset reduced 0.05 → 0.01 so the gaps between tiles shrink ~5x
+
 ## Hex planet world (completed 2026-12-08)
 
 - [x] Spherical vector math module (`src/logic/sphere.js`): great circles, parallel transport, tangent frames, horizon arc

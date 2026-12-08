@@ -13,12 +13,17 @@
   var guideRingId = -1;
   var particles = null;
   var lastTime = 0;
+  var stepTimer = null;           // fixed-timestep accumulator (see Timestep)
+  var prevPlaneSnap = null;       // plane state before the last physics step
+  var currPlaneSnap = null;       // plane state after the last physics step
+  var respawnedThisFrame = false; // crash respawn snaps the interpolation
   var fpsFrames = 0;
   var fpsTimer = 0;
   var fps = 60;
   var uTurn = null;
   var pHeld = false;
   var yHeld = false;
+  var cHeld = false;
   var autopilot = null;       // pure autopilot state (see Autopilot)
   var U_TURN_DURATION = 0.7;
   var fatigue = null;      // Fatigue state { energy, warned }
@@ -120,12 +125,16 @@
     sunLight.target = sunTarget;
     scene.add(sunLight);
     scene.add(sunTarget);
-    // Dark inner sphere visible through the hex seams.
+    // Dark inner sphere visible through the hex seams. It sits just under the
+    // tile shell so the tiles read as hugging the planet instead of floating
+    // above it; the extra segments keep the polyhedral approximation from
+    // dipping below the flat tile faces.
     innerSphere = new THREE.Mesh(
-      new THREE.SphereGeometry(Terrain.PLANET_RADIUS - 6, 64, 48),
+      new THREE.SphereGeometry(Terrain.PLANET_RADIUS - 1.5, 96, 64),
       new THREE.MeshLambertMaterial({ color: 0x141d2e })
     );
     scene.add(innerSphere);
+    bindOrbitInput(canvas);
     window.addEventListener('resize', function () {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
@@ -1505,25 +1514,107 @@
     setTimeout(function () { el.style.opacity = '0'; }, 90);
   }
 
-  function updateCamera(planeState) {
+  // --- Orbit camera (hold LMB and drag) ---
+  // Dragging with the left mouse button orbits the camera around the plane:
+  // yaw rotates the chase offset around the radial up, pitch moves it towards
+  // or away from overhead. The orbit persists after the button is released;
+  // pressing "C" eases the offsets back to the default chase view.
+  var ORBIT_DIST = Math.sqrt(28 * 28 + 11 * 11); // chase-camera radius around the plane
+  var ORBIT_BASE_ELEV = Math.atan2(11, 28);      // chase-camera elevation above the local horizon
+  var ORBIT_SENS = 0.005;                        // radians per pixel of drag
+  var ORBIT_PITCH_MIN = -0.95;                   // towards overhead (keeps lookAt stable)
+  var ORBIT_PITCH_MAX = 1.0;                     // towards below the plane (absolute cap)
+  var orbit = { yaw: 0, pitch: 0, dragging: false, resetting: false, lastX: 0, lastY: 0 };
+
+  // Keep the pitched camera above the surface: its radial offset from the
+  // plane is ORBIT_DIST * sin(elevation), and elevation = base - pitch.
+  function clampOrbit() {
+    var bMax = ORBIT_PITCH_MAX;
+    if (plane) {
+      var elMin = Math.asin(Math.max(-1, Math.min(1, (6 - plane.alt) / ORBIT_DIST)));
+      bMax = Math.min(bMax, ORBIT_BASE_ELEV - elMin);
+      if (bMax < ORBIT_PITCH_MIN) bMax = ORBIT_PITCH_MIN;
+    }
+    orbit.pitch = Math.max(ORBIT_PITCH_MIN, Math.min(bMax, orbit.pitch));
+  }
+
+  function bindOrbitInput(canvas) {
+    canvas.addEventListener('mousedown', function (e) {
+      if (e.button !== 0 || screen !== 'game') return;
+      orbit.dragging = true;
+      orbit.resetting = false;
+      orbit.lastX = e.clientX;
+      orbit.lastY = e.clientY;
+      e.preventDefault();
+    });
+    window.addEventListener('mousemove', function (e) {
+      if (!orbit.dragging) return;
+      var dx = e.clientX - orbit.lastX;
+      var dy = e.clientY - orbit.lastY;
+      orbit.lastX = e.clientX;
+      orbit.lastY = e.clientY;
+      // Drag right -> camera swings round to the plane's right side;
+      // drag up -> camera rises towards overhead.
+      orbit.yaw -= dx * ORBIT_SENS;
+      orbit.pitch += dy * ORBIT_SENS;
+      clampOrbit();
+    });
+    window.addEventListener('mouseup', function (e) {
+      if (e.button === 0) orbit.dragging = false;
+    });
+    // A focus loss can swallow the mouseup — never leave the drag stuck.
+    window.addEventListener('blur', function () { orbit.dragging = false; });
+  }
+
+  // Ease the orbit offsets back to zero after "C" (frame-rate independent).
+  function updateOrbitReset(dt) {
+    if (!orbit.resetting) return;
+    var f = Math.max(0, 1 - dt * 7);
+    orbit.yaw *= f;
+    orbit.pitch *= f;
+    if (Math.abs(orbit.yaw) < 0.003 && Math.abs(orbit.pitch) < 0.003) {
+      orbit.yaw = 0;
+      orbit.pitch = 0;
+      orbit.resetting = false;
+    }
+  }
+
+  function updateCamera(planeState, dt) {
     var pos3 = Physics.posOf(planeState);
     var up = planeState.dir;
     var fwd = planeState.fwd;
     camera.up.set(up.x, up.y, up.z);
     var dist = 28;
     var height = 11;
-    var target = {
-      x: pos3.x - fwd.x * dist + up.x * height,
-      y: pos3.y - fwd.y * dist + up.y * height,
-      z: pos3.z - fwd.z * dist + up.z * height
-    };
-    camera.position.x += (target.x - camera.position.x) * 0.12;
-    camera.position.y += (target.y - camera.position.y) * 0.12;
-    camera.position.z += (target.z - camera.position.z) * 0.12;
+    // Default chase offset: behind and above the plane.
+    var ox = -fwd.x * dist + up.x * height;
+    var oy = -fwd.y * dist + up.y * height;
+    var oz = -fwd.z * dist + up.z * height;
+    if (orbit.yaw !== 0 || orbit.pitch !== 0) {
+      // Yaw the offset around the radial up ...
+      var r1 = Sphere.rotateAround(up, { x: ox, y: oy, z: oz }, orbit.yaw);
+      ox = r1.x; oy = r1.y; oz = r1.z;
+      // ... then pitch it around (up x offset), towards/away from overhead.
+      var pa = Sphere.normalize(Sphere.cross(up, { x: ox, y: oy, z: oz }));
+      var r2 = Sphere.rotateAround(pa, { x: ox, y: oy, z: oz }, orbit.pitch);
+      ox = r2.x; oy = r2.y; oz = r2.z;
+    }
+    var target = { x: pos3.x + ox, y: pos3.y + oy, z: pos3.z + oz };
+    // Frame-rate independent smoothing: equals the old per-frame 0.12 lerp at
+    // 60 fps, but closes the same fraction of the gap per real second at any
+    // refresh rate — the camera lag no longer wobbles with frame pacing.
+    var camK = Timestep.cameraSmoothing(dt);
+    camera.position.x += (target.x - camera.position.x) * camK;
+    camera.position.y += (target.y - camera.position.y) * camK;
+    camera.position.z += (target.z - camera.position.z) * camK;
+    // The default chase view looks 40 m ahead of the plane; the more the
+    // camera is orbited away, the more the view centres on the plane itself.
+    var k = Math.min(1, (Math.abs(orbit.yaw) + Math.abs(orbit.pitch)) / 0.5);
+    var ahead = 40 * (1 - k);
     camera.lookAt(
-      pos3.x + fwd.x * 40,
-      pos3.y + fwd.y * 40,
-      pos3.z + fwd.z * 40
+      pos3.x + fwd.x * ahead,
+      pos3.y + fwd.y * ahead,
+      pos3.z + fwd.z * ahead
     );
   }
 
@@ -1631,17 +1722,17 @@
     }
   }
 
-  function loop(now) {
-    if (!lastTime) lastTime = now;
-    var dt = Math.min((now - lastTime) / 1000, 0.1);
-    lastTime = now;
-
+  // One fixed physics step: controls -> physics -> ring checks -> crash check.
+  // Runs at a constant Timestep.FIXED_DT regardless of the display refresh
+  // rate, so the simulation is frame-rate independent.
+  function physicsStep(fixedDt) {
+    prevPlaneSnap = Timestep.snapshotPlane(plane);
     var ring = ringSet.rings[0];
     var prevPos = Physics.posOf(plane);
     var exhausted = fatigue.energy <= 0;
     var controls;
     if (autopilot && autopilot.enabled && !exhausted && !uTurn) {
-      var autoOut = Autopilot.update(autopilot, plane, ring, dt);
+      var autoOut = Autopilot.update(autopilot, plane, ring, fixedDt);
       controls = autoOut.controls;
     } else {
       controls = Input.getControls(inputState);
@@ -1653,13 +1744,14 @@
       uTurn = null;
       if (autopilot) Autopilot.reset(autopilot);
       var outControls = { pitch: -0.95, roll: 0.8, speed: -1, freeFall: true };
-      plane = Physics.updatePlane(plane, outControls, dt);
+      plane = Physics.updatePlane(plane, outControls, fixedDt);
     } else if (uTurn) {
       // near-instant U-turn: roll out and back while heading swings 180 degrees
-      updateUTurn(dt);
+      updateUTurn(fixedDt);
     } else {
-      plane = Physics.updatePlane(plane, controls, dt);
+      plane = Physics.updatePlane(plane, controls, fixedDt);
     }
+    currPlaneSnap = Timestep.snapshotPlane(plane);
 
     var currPos = Physics.posOf(plane);
     if (ring && Rings.checkRingPass(prevPos, currPos, ring)) {
@@ -1704,7 +1796,29 @@
       Fatigue.resetFatigue(fatigue);
       if (autopilot) Autopilot.reset(autopilot);
       setTimeout(function () { state.crashed = false; }, 1500);
+      respawnedThisFrame = true;
     }
+  }
+
+  function loop(now) {
+    if (!lastTime) lastTime = now;
+    var dt = Math.min((now - lastTime) / 1000, 0.1);
+    lastTime = now;
+
+    // Fixed-timestep physics with render interpolation: whole FIXED_DT steps
+    // advance the simulation; the rendered state blends the states from
+    // before and after the last step by the leftover fraction, so motion is
+    // smooth at any frame rate and long stalls cannot teleport the plane.
+    respawnedThisFrame = false;
+    var stepped = Timestep.advance(stepTimer, dt, physicsStep);
+    if (respawnedThisFrame || !prevPlaneSnap || !currPlaneSnap) {
+      // A crash respawn repositions the plane — snap the interpolation
+      // instead of blending across the teleport.
+      prevPlaneSnap = Timestep.snapshotPlane(plane);
+      currPlaneSnap = prevPlaneSnap;
+    }
+    // rp: interpolated render state (position, orientation, HUD numbers)
+    var rp = Timestep.blendPlanes(prevPlaneSnap, currPlaneSnap, stepped.alpha);
 
     // --- Pilot fatigue + engine audio ---
     // The plain jet spends stamina 50% slower; other planes at full rate.
@@ -1712,7 +1826,7 @@
     state.fatigue = fatigue.energy;
     state.autopilotEnabled = !!(autopilot && autopilot.enabled);
     // Engine hum pitch follows speed (rises on throttle, falls when slowing).
-    Sound.setEngineSpeed((plane.speed - Physics.MIN_SPEED) / (Physics.MAX_SPEED - Physics.MIN_SPEED));
+    Sound.setEngineSpeed((rp.speed - Physics.MIN_SPEED) / (Physics.MAX_SPEED - Physics.MIN_SPEED));
 
     // --- Pilot fatigue curtains ---
     // At 50% energy the curtains start; at 25% they leave 50% of the screen
@@ -1741,21 +1855,21 @@
       if (Sound.isReady()) Sound.playRadioComms();
     }
 
-    var intensity = (plane.speed - Physics.MIN_SPEED) / 120;
+    var intensity = (rp.speed - Physics.MIN_SPEED) / 120;
     intensity = Math.max(0, Math.min(1, intensity));
-    spawnParticles(intensity, plane);
+    spawnParticles(intensity, rp);
     updateParticles(dt);
 
-    updateTerrain(plane);
-    updateClouds(plane);
-    updateStorms(dt, plane);
+    updateTerrain(rp);
+    updateClouds(rp);
+    updateStorms(dt, rp);
     updateGulls(dt);
-    updateGullAudio(now / 1000, plane);
-    updateCityHorn(now / 1000, plane);
+    updateGullAudio(now / 1000, rp);
+    updateCityHorn(now / 1000, rp);
     updateShips(dt);
 
     // mayday alarm while falling at very low speed
-    if (plane.speed < 35 && !state.crashed) {
+    if (rp.speed < 35 && !state.crashed) {
       maydayCooldown -= dt;
       if (maydayCooldown <= 0 && Sound.isReady()) {
         Sound.playMayday();
@@ -1766,27 +1880,28 @@
     }
     updateRings(ringSet);
     updateRouteGuideRings(ringSet);
-    updateCamera(plane);
+    updateOrbitReset(dt);
+    updateCamera(rp, dt);
     applyScreenShake();
 
     // sun follows the player (constant light direction)
-    var planePos3 = Physics.posOf(plane);
+    var planePos3 = Physics.posOf(rp);
     if (sunLight) {
       sunLight.position.set(planePos3.x + 500, planePos3.y + 1100, planePos3.z + 250);
       sunTarget.position.set(planePos3.x, planePos3.y, planePos3.z);
     }
 
     planeHolder.position.set(planePos3.x, planePos3.y, planePos3.z);
-    setHolderOrientation(planeHolder, plane.dir, plane.fwd);
-    planeMesh.rotation.x = -plane.pitch;
-    planeMesh.rotation.z = -plane.roll;
+    setHolderOrientation(planeHolder, rp.dir, rp.fwd);
+    planeMesh.rotation.x = -rp.pitch;
+    planeMesh.rotation.z = -rp.roll;
 
-    state.altitude = plane.alt;
-    state.speed = plane.speed;
-    state.heading = plane.heading;
+    state.altitude = rp.alt;
+    state.speed = rp.speed;
+    state.heading = rp.heading;
     state.nextRing = ringSet.rings[0] || null;
     if (state.nextRing) {
-      state.arrowAngle = Rings.bearingTo(state.nextRing, planePos3, plane.dir, plane.fwd);
+      state.arrowAngle = Rings.bearingTo(state.nextRing, planePos3, rp.dir, rp.fwd);
     } else {
       state.arrowAngle = 0;
     }
@@ -1894,10 +2009,18 @@
       initScene(canvas);
     }
     plane = Physics.createPlane({ dir: START_DIR, alt: 150, type: selectedType });
+    stepTimer = Timestep.create();
+    prevPlaneSnap = Timestep.snapshotPlane(plane);
+    currPlaneSnap = Timestep.snapshotPlane(plane);
+    respawnedThisFrame = false;
     inputState = Input.createInputState();
     ringSet = Rings.createRingSet(START_DIR, 150, 0);
     fatigue = Fatigue.createFatigueState();
     uTurn = null;
+    orbit.yaw = 0;
+    orbit.pitch = 0;
+    orbit.dragging = false;
+    orbit.resetting = false;
     terrainKey = ''; // force a terrain rebuild around the new position
     // Autopilot speed profile per plane type: fighter holds faster speeds,
     // everyone else at the classic 60/120.
@@ -1975,6 +2098,12 @@
       if (code === 'KeyP') {
         if (down && !pHeld) startUTurn();
         pHeld = !!down;
+        return;
+      }
+      if (code === 'KeyC') {
+        // Camera only: ease the orbit back to the default chase view.
+        if (down && !cHeld && !orbit.dragging) orbit.resetting = true;
+        cHeld = !!down;
         return;
       }
       if (!inputState) return;

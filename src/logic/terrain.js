@@ -8,7 +8,7 @@
   const S = globalThis.Sphere;
   const PLANET_RADIUS = S.RADIUS; // 4200 m
   const FREQUENCY = 20;
-  const INSET = 0.05; // rim vertices pulled this fraction toward the tile centre
+  const INSET = 0.01; // rim vertices pulled this fraction toward the tile centre
 
   const PALETTE = [
     '#4a8c3f', '#5aa049', '#6cb35a', // greens
