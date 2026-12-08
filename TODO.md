@@ -1,5 +1,17 @@
 # SAMOLYET - TODO
 
+## Hex planet world (completed 2026-12-08)
+
+- [x] Spherical vector math module (`src/logic/sphere.js`): great circles, parallel transport, tangent frames, horizon arc
+- [x] Spherical plane physics: direction + altitude state, `posOf`, great-circle motion, circumnavigation pinned by tests
+- [x] Goldberg hex terrain: frequency-20 icosahedron dual (4002 tiles, 12 pentagons), clustered regions (sea/city/village/field), deterministic city/village layouts
+- [x] Spherical rings: dir/alt/normal rings, great-circle route generation, 3D plane-crossing pass check
+- [x] Spherical autopilot: tangent-plane steering, approach point, 180° recovery turns via vector angles
+- [x] Planet-scale ambient life: per-tile gull flocks and ships, storms static on the surface, city horns by great-circle distance
+- [x] Integration tests: ring chain bounds, one-lap circumnavigation, autopilot collects rings on the sphere
+- [x] Hex planet rendering: merged hex-tile mesh with seams over a dark inner sphere, radial camera up, sun follows the player, tile-local props, spherical U-turn and crash/respawn
+- [x] Circumnavigation: fly straight and return to your starting point (~26.4 km circumference)
+
 ## Monday night
 
 - [x] Убери моргания и зевания, вместо них плавно затемняй экран с 75% до 25% сил, от 0% затемнения к 75% затемнения

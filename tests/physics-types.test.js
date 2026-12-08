@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
+require('../src/logic/sphere.js');
 require('../src/logic/physics.js');
 const { createPlane, updatePlane, MAX_SPEED } = globalThis.Physics;
 

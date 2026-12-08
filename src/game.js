@@ -1,9 +1,13 @@
 // Three.js rendering layer — draws the scene and wires input -> physics -> scoring.
 // Logic modules (Physics, Terrain, Rings, Input) are loaded before this file.
 (function () {
-  var renderer, scene, camera, planeMesh, plane, inputState, ringSet;
-  var terrainChunks = {};
-  var clouds = [];
+  var renderer, scene, camera, planeMesh, planeHolder, plane, inputState, ringSet;
+  var hexMesh = null;         // merged hex-tile terrain mesh
+  var terrainKey = '';        // rebuild key: nearest tile id + view radius bucket
+  var visibleTileIds = [];    // tile ids in view (refreshed with the terrain)
+  var innerSphere = null;     // dark sphere under the hex tiles
+  var sunLight = null, sunTarget = null;
+  var clouds = [];            // { mesh (holder), dir, alt }
   var ringMeshes = {};
   var guideRingMeshes = [];
   var guideRingId = -1;
@@ -20,9 +24,10 @@
   var fatigue = null;      // Fatigue state { energy, warned }
   var fatigueCurtainTop = null;   // top fatigue curtain element
   var fatigueCurtainBottom = null; // bottom fatigue curtain element
-  var gullFlocks = {};     // sea chunk key -> { flock, group, parts }
+  var gullFlocks = {};     // tile id -> { flock, group, parts, dir, frame }
   var gullTime = 0;        // seconds, drives gull orbits + wing flap
-  var shipFlocks = {};     // sea chunk key -> { ships, parts, group, nextSoundSec }
+  var shipFlocks = {};     // tile id -> { ships, parts, group, dir, frame, nextSoundSec }
+  var tileProps = {};      // tile id -> { group } city/village buildings
   var shipTime = 0;        // seconds, drives ship rocking
   var nextGullCrySec = 0;  // cooldown between gull cries
   var nextHornSec = 5 + Math.random() * 9;
@@ -30,7 +35,10 @@
   var stormState = null;   // pure storm-cell state (see Storms)
   var stormOverlays = {};  // cell id -> { group, cloudMat, rainPoints, rainPositions, bolt, boltAge, nextLightningAt }
   // start point: center of chunk (0,0) — 8 fields x 120m = 960m, so 480m
-  var START = { x: 480, y: 150, z: 480 };
+  var START_DIR = Sphere.normalize({ x: 0.35, y: 0.9, z: 0.25 });
+  var Z_AXIS = new THREE.Vector3(0, 0, 1);
+  var _up = new THREE.Vector3(), _fwd = new THREE.Vector3(), _right = new THREE.Vector3();
+  var _basisM = new THREE.Matrix4();
   var screen = 'start'; // 'start' | 'select' | 'game'
   var planeTypes = ['jet', 'biplane', 'fighter'];
   var selectedIndex = 0;
@@ -102,13 +110,22 @@
     renderer.setSize(window.innerWidth, window.innerHeight);
     scene = new THREE.Scene();
     scene.background = new THREE.Color(0x87b5e0);
-    scene.fog = new THREE.Fog(0x87b5e0, 200, 4000);
-    camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 6000);
+    scene.fog = new THREE.Fog(0x87b5e0, 350, 3200);
+    camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 12000);
     camera.position.set(0, 160, -25);
     scene.add(new THREE.AmbientLight(0xffffff, 0.7));
-    var dir = new THREE.DirectionalLight(0xffffff, 0.9);
-    dir.position.set(100, 200, 50);
-    scene.add(dir);
+    // Sun follows the player so the light direction stays constant.
+    sunLight = new THREE.DirectionalLight(0xffffff, 0.9);
+    sunTarget = new THREE.Object3D();
+    sunLight.target = sunTarget;
+    scene.add(sunLight);
+    scene.add(sunTarget);
+    // Dark inner sphere visible through the hex seams.
+    innerSphere = new THREE.Mesh(
+      new THREE.SphereGeometry(Terrain.PLANET_RADIUS - 6, 64, 48),
+      new THREE.MeshLambertMaterial({ color: 0x141d2e })
+    );
+    scene.add(innerSphere);
     window.addEventListener('resize', function () {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
@@ -721,87 +738,77 @@
     return group;
   }
 
-  function buildSeaChunk(ix, iz) {
-    var FIELD_SIZE = Terrain.FIELD_SIZE;
-    var CHUNK_FIELDS = Terrain.CHUNK_FIELDS;
-    var size = CHUNK_FIELDS * FIELD_SIZE;
-    var originX = ix * size;
-    var originZ = iz * size;
-    var geom = new THREE.PlaneGeometry(size, size);
-    geom.rotateX(-Math.PI / 2);
-    var mesh = new THREE.Mesh(geom, new THREE.MeshLambertMaterial({ color: 0x1d6fa5 }));
-    mesh.position.set(originX + size / 2, 0, originZ + size / 2);
-    return mesh;
+  // --- Spherical placement helpers ---
+
+  function v3of(d) { return new THREE.Vector3(d.x, d.y, d.z); }
+
+  // Tile-local frame group: origin on the surface at `dir`, local X = north,
+  // local Y = east, local Z = radial up. Children use (n, e, h) coordinates
+  // in metres above the surface.
+  function makeTileGroup(dir) {
+    var g = new THREE.Group();
+    var f = Sphere.frame(dir);
+    _basisM.makeBasis(v3of(f.north), v3of(f.east), v3of(dir));
+    g.quaternion.setFromRotationMatrix(_basisM);
+    g.position.set(dir.x * Terrain.PLANET_RADIUS, dir.y * Terrain.PLANET_RADIUS, dir.z * Terrain.PLANET_RADIUS);
+    return g;
   }
 
-  function buildCityChunk(ix, iz) {
-    var FIELD_SIZE = Terrain.FIELD_SIZE;
-    var CHUNK_FIELDS = Terrain.CHUNK_FIELDS;
-    var size = CHUNK_FIELDS * FIELD_SIZE;
-    var originX = ix * size;
-    var originZ = iz * size;
-    var group = new THREE.Group();
-    var baseGeom = new THREE.PlaneGeometry(size, size);
-    baseGeom.rotateX(-Math.PI / 2);
-    var base = new THREE.Mesh(baseGeom, new THREE.MeshLambertMaterial({ color: 0x3a3f4a }));
-    base.position.set(originX + size / 2, 0, originZ + size / 2);
-    group.add(base);
-    var buildings = Terrain.cityBuildings(ix, iz, 140);
-    for (var i = 0; i < buildings.length; i++) {
-      var b = buildings[i];
-      var bmat = new THREE.MeshLambertMaterial({ color: 0x5a6472, flatShading: true });
-      var building = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.d), bmat);
-      building.position.set(originX + b.x, b.h / 2, originZ + b.z);
-      group.add(building);
-    }
-    return group;
+  // Up-oriented frame: local X = east, Y = radial up, Z = north. Used for
+  // storms and clouds so their local y-is-height code works unchanged.
+  function makeUpGroup(dir, radius) {
+    var g = new THREE.Group();
+    var f = Sphere.frame(dir);
+    _basisM.makeBasis(v3of(f.east), v3of(dir), v3of(f.north));
+    g.quaternion.setFromRotationMatrix(_basisM);
+    var r = radius != null ? radius : Terrain.PLANET_RADIUS;
+    g.position.set(dir.x * r, dir.y * r, dir.z * r);
+    return g;
   }
 
-  function buildVillageChunk(ix, iz) {
-    var FIELD_SIZE = Terrain.FIELD_SIZE;
-    var CHUNK_FIELDS = Terrain.CHUNK_FIELDS;
-    var size = CHUNK_FIELDS * FIELD_SIZE;
-    var originX = ix * size;
-    var originZ = iz * size;
-    var group = new THREE.Group();
-    var baseGeom = new THREE.PlaneGeometry(size, size);
-    baseGeom.rotateX(-Math.PI / 2);
-    var base = new THREE.Mesh(baseGeom, new THREE.MeshLambertMaterial({ color: 0x8a6a4a }));
-    base.position.set(originX + size / 2, 0, originZ + size / 2);
-    group.add(base);
-    var houses = Terrain.villageHouses(ix, iz, 50);
-    for (var i = 0; i < houses.length; i++) {
-      var h = houses[i];
-      var hmat = new THREE.MeshLambertMaterial({ color: 0xc9a06a, flatShading: true });
-      var house = new THREE.Mesh(new THREE.BoxGeometry(h.w, h.h, h.d), hmat);
-      house.position.set(originX + h.x, h.h / 2, originZ + h.z);
-      group.add(house);
-    }
-    return group;
+  // Orient a holder so its local +Z is `fwd` (tangent), +Y is radial up.
+  function setHolderOrientation(holder, dir, fwd) {
+    _up.set(dir.x, dir.y, dir.z);
+    _fwd.set(fwd.x, fwd.y, fwd.z);
+    _right.crossVectors(_up, _fwd); // up x fwd = right/east-ish
+    _basisM.makeBasis(_right, _up, _fwd);
+    holder.quaternion.setFromRotationMatrix(_basisM);
   }
 
-  function buildFieldChunk(ix, iz) {
-    var FIELD_SIZE = Terrain.FIELD_SIZE;
-    var CHUNK_FIELDS = Terrain.CHUNK_FIELDS;
+  // View radius: horizon distance + margin, clamped.
+  function viewRadiusFor(alt) {
+    var d = Sphere.horizonArc(alt) + 900;
+    return Math.max(2200, Math.min(5400, d));
+  }
+
+  // One merged mesh for all visible hex tiles: per tile an indexed fan
+  // (centre vertex + rim vertices inset toward the centre), all vertices on
+  // the sphere, flat tile colours.
+  var terrainMat = null;
+  function rebuildHexMesh(ids) {
     var positions = [];
     var colors = [];
     var indices = [];
     var color = new THREE.Color();
-    var vIdx = 0;
-    for (var fx = 0; fx < CHUNK_FIELDS; fx++) {
-      for (var fz = 0; fz < CHUNK_FIELDS; fz++) {
-        var gx = ix * CHUNK_FIELDS + fx;
-        var gz = iz * CHUNK_FIELDS + fz;
-        var x0 = gx * FIELD_SIZE;
-        var z0 = gz * FIELD_SIZE;
-        var x1 = x0 + FIELD_SIZE;
-        var z1 = z0 + FIELD_SIZE;
-        var c = Terrain.fieldColor(gx, gz);
-        color.set(c);
-        positions.push(x0, 0, z0,  x1, 0, z0,  x0, 0, z1,  x1, 0, z1);
-        colors.push(color.r, color.g, color.b, color.r, color.g, color.b, color.r, color.g, color.b, color.r, color.g, color.b);
-        indices.push(vIdx, vIdx + 2, vIdx + 1,  vIdx + 1, vIdx + 2, vIdx + 3);
-        vIdx += 4;
+    var R = Terrain.PLANET_RADIUS;
+    var inset = Terrain.INSET;
+    for (var i = 0; i < ids.length; i++) {
+      var tile = Terrain.tiles[ids[i]];
+      var base = positions.length / 3;
+      positions.push(tile.dir.x * R, tile.dir.y * R, tile.dir.z * R);
+      color.set(tile.color);
+      colors.push(color.r, color.g, color.b);
+      for (var k = 0; k < tile.verts.length; k++) {
+        var v = tile.verts[k];
+        var rx = tile.dir.x * inset + v.x * (1 - inset);
+        var ry = tile.dir.y * inset + v.y * (1 - inset);
+        var rz = tile.dir.z * inset + v.z * (1 - inset);
+        var rl = Math.sqrt(rx * rx + ry * ry + rz * rz);
+        positions.push((rx / rl) * R, (ry / rl) * R, (rz / rl) * R);
+        colors.push(color.r, color.g, color.b);
+      }
+      for (var k2 = 0; k2 < tile.verts.length; k2++) {
+        indices.push(base, base + 1 + k2, base + 1 + ((k2 + 1) % tile.verts.length));
       }
     }
     var geom = new THREE.BufferGeometry();
@@ -809,16 +816,72 @@
     geom.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
     geom.setIndex(indices);
     geom.computeVertexNormals();
-    var mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-    return new THREE.Mesh(geom, mat);
+    if (!terrainMat) terrainMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    return new THREE.Mesh(geom, terrainMat);
   }
 
-  function buildTerrainChunk(ix, iz) {
-    var region = Terrain.chunkRegion(ix, iz);
-    if (region === 'sea') return buildSeaChunk(ix, iz);
-    if (region === 'city') return buildCityChunk(ix, iz);
-    if (region === 'village') return buildVillageChunk(ix, iz);
-    return buildFieldChunk(ix, iz);
+  // City / village buildings on their tiles (tile-local e/n offsets).
+  function rebuildTileProps(ids) {
+    var needed = new Set();
+    for (var i = 0; i < ids.length; i++) {
+      var tile = Terrain.tiles[ids[i]];
+      if (tile.region !== 'city' && tile.region !== 'village') continue;
+      needed.add(tile.id);
+      if (tileProps[tile.id]) continue;
+      var group = makeTileGroup(tile.dir);
+      if (tile.region === 'city') {
+        var buildings = Terrain.cityBuildings(tile.id);
+        for (var b = 0; b < buildings.length; b++) {
+          var bd = buildings[b];
+          // box(w, d, h): w along X (north), d along Y (east), h along Z (radial)
+          var mesh = new THREE.Mesh(
+            new THREE.BoxGeometry(bd.w, bd.d, bd.h),
+            new THREE.MeshLambertMaterial({ color: 0x5a6472, flatShading: true }));
+          mesh.position.set(bd.n, bd.e, bd.h / 2);
+          mesh.rotation.z = bd.yaw;
+          group.add(mesh);
+        }
+      } else {
+        var houses = Terrain.villageHouses(tile.id);
+        for (var h = 0; h < houses.length; h++) {
+          var hs = houses[h];
+          var hmesh = new THREE.Mesh(
+            new THREE.BoxGeometry(hs.w, hs.d, hs.h),
+            new THREE.MeshLambertMaterial({ color: 0xc9a06a, flatShading: true }));
+          hmesh.position.set(hs.n, hs.e, hs.h / 2);
+          hmesh.rotation.z = hs.yaw;
+          group.add(hmesh);
+        }
+      }
+      scene.add(group);
+      tileProps[tile.id] = { group: group };
+    }
+    for (var id in tileProps) {
+      if (!needed.has(parseInt(id, 10))) {
+        scene.remove(tileProps[id].group);
+        delete tileProps[id];
+      }
+    }
+  }
+
+  // Rebuild the terrain + props when the plane's tile or view radius changes.
+  function updateTerrain(planeState) {
+    var D = viewRadiusFor(planeState.alt);
+    var near = Terrain.nearestTile(planeState.dir);
+    var key = near.id + ':' + Math.round(D / 250);
+    if (key === terrainKey) return;
+    terrainKey = key;
+    visibleTileIds = Terrain.visibleTiles(planeState.dir, D);
+    var mesh = rebuildHexMesh(visibleTileIds);
+    if (hexMesh) {
+      scene.remove(hexMesh);
+      hexMesh.geometry.dispose();
+    }
+    hexMesh = mesh;
+    scene.add(hexMesh);
+    rebuildTileProps(visibleTileIds);
+    rebuildGullFlocks(visibleTileIds);
+    rebuildShipFlocks(visibleTileIds);
   }
 
   function buildCloud() {
@@ -937,7 +1000,8 @@
     var mat = new THREE.MeshLambertMaterial({ color: 0xffd700, emissive: 0x664400 });
     var mesh = new THREE.Mesh(new THREE.TorusGeometry(ring.radius, Rings.RING_THICKNESS, 8, 24), mat);
     mesh.position.set(ring.center.x, ring.center.y, ring.center.z);
-    mesh.rotation.y = ring.heading;
+    // torus hole axis is +Z; align it with the ring normal
+    mesh.quaternion.setFromUnitVectors(Z_AXIS, v3of(ring.normal));
     return mesh;
   }
 
@@ -963,13 +1027,15 @@
 
   function spawnParticles(intensity, planeState) {
     var count = Math.round(intensity * 4);
-    var tailX = planeState.pos.x - Math.sin(planeState.heading) * 5;
-    var tailZ = planeState.pos.z - Math.cos(planeState.heading) * 5;
+    var pos3 = Physics.posOf(planeState);
+    var tailX = pos3.x - planeState.fwd.x * 5;
+    var tailY = pos3.y - planeState.fwd.y * 5;
+    var tailZ = pos3.z - planeState.fwd.z * 5;
     for (var i = 0; i < count; i++) {
       if (particles.particles.length >= particles.maxParticles) break;
       particles.particles.push({
         x: tailX + (Math.random() - 0.5) * 1.6,
-        y: planeState.pos.y + (Math.random() - 0.5) * 1.6,
+        y: tailY + (Math.random() - 0.5) * 1.6,
         z: tailZ + (Math.random() - 0.5) * 1.6,
         vx: (Math.random() - 0.5) * 2.5,
         vy: (Math.random() - 0.5) * 2.5,
@@ -1010,7 +1076,8 @@
   }
 
   function buildRouteGuideRings(mainRing) {
-    var forward = { x: Math.sin(mainRing.heading), z: Math.cos(mainRing.heading) };
+    var n = v3of(mainRing.normal);
+    var q = new THREE.Quaternion().setFromUnitVectors(Z_AXIS, n);
     var meshes = [];
     for (var i = 1; i <= 2; i++) {
       var dist = i * 30;
@@ -1018,8 +1085,12 @@
       var opacity = 1 - 0.25 * i;
       var mat = new THREE.MeshLambertMaterial({ color: 0xffd700, transparent: true, opacity: opacity, depthWrite: false });
       var mesh = new THREE.Mesh(new THREE.TorusGeometry(radius, Rings.RING_THICKNESS, 8, 24), mat);
-      mesh.position.set(mainRing.center.x + forward.x * dist, mainRing.center.y, mainRing.center.z + forward.z * dist);
-      mesh.rotation.y = mainRing.heading;
+      mesh.position.set(
+        mainRing.center.x + n.x * dist,
+        mainRing.center.y + n.y * dist,
+        mainRing.center.z + n.z * dist
+      );
+      mesh.quaternion.copy(q);
       meshes.push(mesh);
     }
     return meshes;
@@ -1041,47 +1112,27 @@
     }
   }
 
-  function updateTerrain(planeState) {
-    var chunks = Terrain.visibleChunks(planeState.pos);
-    var needed = new Set();
-    for (var i = 0; i < chunks.length; i++) needed.add(chunks[i].ix + ',' + chunks[i].iz);
-    for (var key in terrainChunks) {
-      if (!needed.has(key)) {
-        scene.remove(terrainChunks[key]);
-        delete terrainChunks[key];
-      }
-    }
-    for (var j = 0; j < chunks.length; j++) {
-      var c = chunks[j];
-      var k = c.ix + ',' + c.iz;
-      if (!terrainChunks[k]) {
-        terrainChunks[k] = buildTerrainChunk(c.ix, c.iz);
-        scene.add(terrainChunks[k]);
-      }
-    }
-  }
-
+  // Clouds ride tangents around the plane (arc 200-1800 m, 150-260 m above
+  // the surface) and are removed once they fall beyond arc 2000 m. No drift.
   function updateClouds(planeState) {
     for (var i = clouds.length - 1; i >= 0; i--) {
-      var p = clouds[i].position;
-      var dx = p.x - planeState.pos.x;
-      var dz = p.z - planeState.pos.z;
-      if (dx * dx + dz * dz > 2000 * 2000) {
-        scene.remove(clouds[i]);
+      var arc = Sphere.angleBetween(clouds[i].dir, planeState.dir) * Sphere.RADIUS;
+      if (arc > 2000) {
+        scene.remove(clouds[i].mesh);
         clouds.splice(i, 1);
       }
     }
     while (clouds.length < 40) {
       var cloud = buildCloud();
-      var angle = Math.random() * Math.PI * 2;
-      var dist = 200 + Math.random() * 1600;
-      cloud.position.set(
-        planeState.pos.x + Math.cos(angle) * dist,
-        150 + Math.random() * 110,
-        planeState.pos.z + Math.sin(angle) * dist
-      );
-      scene.add(cloud);
-      clouds.push(cloud);
+      var bearing = Math.random() * Math.PI * 2;
+      var arcDist = 200 + Math.random() * 1600;
+      var tangent = Sphere.tangentForward(planeState.dir, bearing);
+      var dir = Sphere.moveAlong(planeState.dir, tangent, arcDist / Sphere.RADIUS);
+      var alt = 150 + Math.random() * 110;
+      var holder = makeUpGroup(dir, Sphere.RADIUS + alt);
+      holder.add(cloud);
+      scene.add(holder);
+      clouds.push({ mesh: holder, dir: dir, alt: alt });
     }
   }
 
@@ -1129,8 +1180,9 @@
   }
 
   function createStormOverlay(cell) {
-    var group = new THREE.Group();
-    group.position.set(cell.x, 0, cell.z);
+    // Up-oriented frame anchored to the cell's surface direction: the storm
+    // is static on the planet; local y stays "height above the surface".
+    var group = makeUpGroup(cell.dir, Terrain.PLANET_RADIUS);
     var cloudGroup = buildStormCloud(cell.radius);
     group.add(cloudGroup);
     var rain = buildRainPoints(cell.radius);
@@ -1162,7 +1214,7 @@
 
   function updateStorms(dt, planeState) {
     if (!stormState) stormState = Storms.createState();
-    Storms.update(stormState, dt, Math.random, planeState.pos);
+    Storms.update(stormState, dt, Math.random, planeState.dir);
     var activeIds = new Set();
     for (var i = 0; i < stormState.cells.length; i++) {
       var cell = stormState.cells[i];
@@ -1228,45 +1280,50 @@
     return points;
   }
 
-  // Gulls only live over sea chunks. Flocks are deterministic per chunk, so
-  // they keep their formation as chunks scroll in and out around the plane.
-  function updateGulls(dt, planeState) {
-    gullTime += dt;
-    var size = Terrain.CHUNK_FIELDS * Terrain.FIELD_SIZE;
-    var chunks = Terrain.visibleChunks(planeState.pos);
+  // Gulls only live over sea tiles. Flocks are deterministic per tile, so
+  // they keep their formation as tiles scroll in and out around the plane.
+  function rebuildGullFlocks(ids) {
     var needed = new Set();
-    for (var i = 0; i < chunks.length; i++) {
-      var c = chunks[i];
-      if (Terrain.chunkRegion(c.ix, c.iz) !== 'sea') continue;
-      var key = c.ix + ',' + c.iz;
-      needed.add(key);
-      if (!gullFlocks[key]) {
-        var flock = Birds.flockForChunk(c.ix, c.iz, size);
-        var group = new THREE.Group();
-        var parts = [];
-        for (var b = 0; b < flock.birds.length; b++) {
-          var mesh = buildGullMesh();
-          mesh.scale.setScalar(0.85 + ((b * 37) % 30) / 100);
-          group.add(mesh);
-          parts.push({ mesh: mesh, bird: flock.birds[b] });
-        }
-        scene.add(group);
-        gullFlocks[key] = { flock: flock, group: group, parts: parts };
+    for (var i = 0; i < ids.length; i++) {
+      var tile = Terrain.tiles[ids[i]];
+      if (tile.region !== 'sea') continue;
+      needed.add(tile.id);
+      if (gullFlocks[tile.id]) continue;
+      var flock = Birds.flockForTile(tile.id);
+      var group = makeTileGroup(tile.dir);
+      var parts = [];
+      for (var b = 0; b < flock.birds.length; b++) {
+        var mesh = buildGullMesh();
+        mesh.scale.setScalar(0.85 + ((b * 37) % 30) / 100);
+        group.add(mesh);
+        parts.push({ mesh: mesh, bird: flock.birds[b] });
+      }
+      scene.add(group);
+      gullFlocks[tile.id] = { flock: flock, group: group, parts: parts, dir: tile.dir, frame: Sphere.frame(tile.dir) };
+    }
+    for (var oldId in gullFlocks) {
+      if (!needed.has(parseInt(oldId, 10))) {
+        scene.remove(gullFlocks[oldId].group);
+        delete gullFlocks[oldId];
       }
     }
-    for (var oldKey in gullFlocks) {
-      if (!needed.has(oldKey)) {
-        scene.remove(gullFlocks[oldKey].group);
-        delete gullFlocks[oldKey];
-      }
-    }
-    for (var flockKey in gullFlocks) {
-      var entry = gullFlocks[flockKey];
+  }
+
+  function updateGulls(dt) {
+    gullTime += dt;
+    for (var flockId in gullFlocks) {
+      var entry = gullFlocks[flockId];
       for (var j = 0; j < entry.parts.length; j++) {
         var part = entry.parts[j];
         var p = Birds.birdPosition(part.bird, gullTime);
-        part.mesh.position.set(p.x, p.y, p.z);
-        part.mesh.rotation.y = p.heading;
+        // tile-local coords: X = north, Y = east, Z = radial up
+        part.mesh.position.set(p.n, p.e, p.alt);
+        var h = p.heading;
+        _up.set(0, 0, 1);
+        _fwd.set(Math.cos(h), Math.sin(h), 0);
+        _right.crossVectors(_up, _fwd);
+        _basisM.makeBasis(_right, _up, _fwd);
+        part.mesh.quaternion.setFromRotationMatrix(_basisM);
         var flap = p.flap * 0.8;
         part.mesh.userData.leftWing.rotation.z = flap;
         part.mesh.userData.rightWing.rotation.z = -flap;
@@ -1278,7 +1335,7 @@
   // periodically with distance-scaled loudness.
   function updateCityHorn(nowSec, planeState) {
     if (!Sound.isReady()) return;
-    var dist = Traffic.nearestCityDistance(planeState.pos);
+    var dist = Traffic.nearestCityDistance(planeState.dir);
     var vol = Traffic.hornVolume(dist);
     if (vol <= 0) return;
     if (nowSec < nextHornSec) return;
@@ -1290,12 +1347,19 @@
   function updateGullAudio(nowSec, planeState) {
     if (!Sound.isReady() || nowSec < nextGullCrySec) return;
     var audible = 850;
+    var pos3 = Physics.posOf(planeState);
     var nearest = Infinity;
-    for (var key in gullFlocks) {
-      var c = gullFlocks[key].flock.center;
-      var dx = c.x - planeState.pos.x;
-      var dz = c.z - planeState.pos.z;
-      var dist = Math.sqrt(dx * dx + dz * dz);
+    for (var id in gullFlocks) {
+      var entry = gullFlocks[id];
+      var c = entry.flock.center;
+      // flock centre in world space: tile surface point + tangent offsets
+      var cx = entry.dir.x * (Sphere.RADIUS + c.alt) + entry.frame.north.x * c.n + entry.frame.east.x * c.e;
+      var cy = entry.dir.y * (Sphere.RADIUS + c.alt) + entry.frame.north.y * c.n + entry.frame.east.y * c.e;
+      var cz = entry.dir.z * (Sphere.RADIUS + c.alt) + entry.frame.north.z * c.n + entry.frame.east.z * c.e;
+      var dx = cx - pos3.x;
+      var dy = cy - pos3.y;
+      var dz = cz - pos3.z;
+      var dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
       if (dist < nearest) nearest = dist;
     }
     if (nearest > audible) return;
@@ -1305,64 +1369,80 @@
   }
 
 
-  // Ships live over sea chunks only, rocking gently in place.
+  // Ships live over sea tiles only, rocking gently in place. Each ship gets
+  // a holder oriented to its heading (tile-local frame); the mesh inside
+  // keeps the flat rocking animation (x = pitch, z = roll, y = radial bob).
   // Rare sounds: low horn for large vessels, jingle for the small pleasure boat.
-  function updateShips(dt, planeState) {
+  function rebuildShipFlocks(ids) {
+    var nowSec = shipTime;
+    var needed = new Set();
+    for (var i = 0; i < ids.length; i++) {
+      var tile = Terrain.tiles[ids[i]];
+      if (tile.region !== 'sea') continue;
+      needed.add(tile.id);
+      if (shipFlocks[tile.id]) continue;
+      var ships = Ships.shipsForTile(tile.id);
+      var group = makeTileGroup(tile.dir);
+      var parts = [];
+      for (var k = 0; k < ships.length; k++) {
+        var ship = ships[k];
+        var colorHex = colors[ship.colorIndex] || colors[0];
+        var mesh = buildShipMesh(ship.type, colorHex);
+        var holder = new THREE.Group();
+        holder.position.set(ship.n, ship.e, 0);
+        var h = ship.heading;
+        // holder axes in tile-local coords: Z (forward) -> tangent dir,
+        // Y (up) -> radial, X -> Y x Z
+        _up.set(0, 0, 1);
+        _fwd.set(Math.cos(h), Math.sin(h), 0);
+        _right.crossVectors(_up, _fwd);
+        _basisM.makeBasis(_right, _up, _fwd);
+        holder.quaternion.setFromRotationMatrix(_basisM);
+        holder.add(mesh);
+        group.add(holder);
+        parts.push({ holder: holder, mesh: mesh, ship: ship });
+      }
+      scene.add(group);
+      shipFlocks[tile.id] = { ships: ships, parts: parts, group: group, dir: tile.dir, frame: Sphere.frame(tile.dir), nextSoundSec: nowSec + 4 + Math.random() * 20 };
+    }
+    for (var oldId in shipFlocks) {
+      if (!needed.has(parseInt(oldId, 10))) {
+        scene.remove(shipFlocks[oldId].group);
+        delete shipFlocks[oldId];
+      }
+    }
+  }
+
+  function updateShips(dt) {
     shipTime += dt;
     var nowSec = shipTime;
-    var size = Terrain.CHUNK_FIELDS * Terrain.FIELD_SIZE;
-    var chunks = Terrain.visibleChunks(planeState.pos);
-    var needed = new Set();
-    for (var i = 0; i < chunks.length; i++) {
-      var c = chunks[i];
-      if (Terrain.chunkRegion(c.ix, c.iz) !== 'sea') continue;
-      var key = c.ix + ',' + c.iz;
-      needed.add(key);
-      if (!shipFlocks[key]) {
-        var ships = Ships.shipsForChunk(c.ix, c.iz, size);
-        var group = new THREE.Group();
-        var parts = [];
-        for (var k = 0; k < ships.length; k++) {
-          var ship = ships[k];
-          var colorHex = colors[ship.colorIndex] || colors[0];
-          var mesh = buildShipMesh(ship.type, colorHex);
-          mesh.position.set(ship.x, 0, ship.z);
-          mesh.rotation.y = ship.heading;
-          group.add(mesh);
-          parts.push({ mesh: mesh, ship: ship });
-        }
-        scene.add(group);
-        shipFlocks[key] = { ships: ships, parts: parts, group: group, nextSoundSec: nowSec + 4 + Math.random() * 20 };
-      }
-    }
-    for (var oldKey in shipFlocks) {
-      if (!needed.has(oldKey)) {
-        scene.remove(shipFlocks[oldKey].group);
-        delete shipFlocks[oldKey];
-      }
-    }
-    for (var shipKey in shipFlocks) {
-      var entry = shipFlocks[shipKey];
+    var pos3 = Physics.posOf(plane);
+    for (var shipId in shipFlocks) {
+      var entry = shipFlocks[shipId];
       for (var j = 0; j < entry.parts.length; j++) {
         var part = entry.parts[j];
         var ship = part.ship;
         var t = shipTime;
-        part.mesh.position.y = Math.sin(t * ship.bobSpeed + ship.phase) * ship.bobAmp * 0.5;
+        part.holder.position.z = Math.sin(t * ship.bobSpeed + ship.phase) * ship.bobAmp * 0.5;
         part.mesh.rotation.z = Math.sin(t * ship.rollSpeed + ship.phase) * ship.rollAmp;
         part.mesh.rotation.x = Math.sin(t * ship.pitchSpeed + ship.phase * 1.3) * ship.pitchAmp;
       }
       // Rare sound, distance-scaled.
-      var cx = 0, cz = 0, count = 0;
+      var cn = 0, ce = 0, count = 0;
       for (var p = 0; p < entry.parts.length; p++) {
-        cx += entry.parts[p].ship.x;
-        cz += entry.parts[p].ship.z;
+        cn += entry.parts[p].ship.n;
+        ce += entry.parts[p].ship.e;
         count++;
       }
       if (count > 0) {
-        cx /= count; cz /= count;
-        var dx = cx - planeState.pos.x;
-        var dz = cz - planeState.pos.z;
-        var dist = Math.sqrt(dx * dx + dz * dz);
+        cn /= count; ce /= count;
+        var cx = entry.dir.x * Sphere.RADIUS + entry.frame.north.x * cn + entry.frame.east.x * ce;
+        var cy = entry.dir.y * Sphere.RADIUS + entry.frame.north.y * cn + entry.frame.east.y * ce;
+        var cz = entry.dir.z * Sphere.RADIUS + entry.frame.north.z * cn + entry.frame.east.z * ce;
+        var dx = cx - pos3.x;
+        var dy = cy - pos3.y;
+        var dz = cz - pos3.z;
+        var dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
         if (dist < 900 && nowSec >= entry.nextSoundSec) {
           var anyPleasure = false, hasLarge = false;
           for (var q = 0; q < entry.parts.length; q++) {
@@ -1426,21 +1506,24 @@
   }
 
   function updateCamera(planeState) {
-    var fwd = { x: Math.sin(planeState.heading), z: Math.cos(planeState.heading) };
+    var pos3 = Physics.posOf(planeState);
+    var up = planeState.dir;
+    var fwd = planeState.fwd;
+    camera.up.set(up.x, up.y, up.z);
     var dist = 28;
     var height = 11;
     var target = {
-      x: planeState.pos.x - fwd.x * dist,
-      y: planeState.pos.y + height,
-      z: planeState.pos.z - fwd.z * dist
+      x: pos3.x - fwd.x * dist + up.x * height,
+      y: pos3.y - fwd.y * dist + up.y * height,
+      z: pos3.z - fwd.z * dist + up.z * height
     };
     camera.position.x += (target.x - camera.position.x) * 0.12;
     camera.position.y += (target.y - camera.position.y) * 0.12;
     camera.position.z += (target.z - camera.position.z) * 0.12;
     camera.lookAt(
-      planeState.pos.x + fwd.x * 40,
-      planeState.pos.y,
-      planeState.pos.z + fwd.z * 40
+      pos3.x + fwd.x * 40,
+      pos3.y + fwd.y * 40,
+      pos3.z + fwd.z * 40
     );
   }
 
@@ -1449,10 +1532,11 @@
     document.body.classList.add('menu-mode');
     var canvas = document.getElementById('c');
     initScene(canvas);
-    // ground + sky behind the start screen
-    updateTerrain({ pos: { x: START.x, y: START.y, z: START.z } });
-    updateClouds({ pos: { x: START.x, y: START.y, z: START.z } });
-    // couple of airplanes flying at a distance
+    // planet surface + sky behind the start screen, built once around START_DIR
+    var menuView = { dir: START_DIR, alt: 180 };
+    updateTerrain(menuView);
+    updateClouds(menuView);
+    // couple of airplanes flying great circles at a distance
     var headings = [0.35, -0.55, 1.15, 0.7, -0.9, 1.5];
     for (var i = 0; i < headings.length; i++) {
       var mesh = buildPlane();
@@ -1466,10 +1550,13 @@
       } else {
         speed = 55 + Math.random() * 20;
       }
-      mesh.position.set(START.x + Math.sin(heading) * dist, altitude, START.z + Math.cos(heading) * dist);
-      mesh.rotation.y = heading;
-      scene.add(mesh);
-      menuPlanes.push({ mesh: mesh, heading: heading, speed: speed, altitude: altitude });
+      var tangent = Sphere.tangentForward(START_DIR, heading);
+      var dir = Sphere.moveAlong(START_DIR, tangent, dist / Sphere.RADIUS);
+      var fwd = Sphere.parallelTransport(START_DIR, tangent, dir);
+      var holder = new THREE.Group();
+      holder.add(mesh);
+      scene.add(holder);
+      menuPlanes.push({ holder: holder, mesh: mesh, dir: dir, fwd: fwd, speed: speed, altitude: altitude });
     }
     bindSelectClicks();
     menuLoop();
@@ -1481,24 +1568,36 @@
     menuTime += dt;
     for (var i = 0; i < menuPlanes.length; i++) {
       var mp = menuPlanes[i];
-      mp.mesh.position.x += Math.sin(mp.heading) * mp.speed * dt;
-      mp.mesh.position.z += Math.cos(mp.heading) * mp.speed * dt;
-      mp.mesh.rotation.y = mp.heading;
-      var dx = mp.mesh.position.x - START.x;
-      var dz = mp.mesh.position.z - START.z;
-      if (dx * dx + dz * dz > 2600 * 2600) {
-        mp.mesh.position.x = START.x - Math.sin(mp.heading) * 2200;
-        mp.mesh.position.z = START.z - Math.cos(mp.heading) * 2200;
+      // fly a great circle
+      var dirOld = mp.dir;
+      mp.dir = Sphere.moveAlong(mp.dir, mp.fwd, (mp.speed * dt) / (Sphere.RADIUS + mp.altitude));
+      mp.fwd = Sphere.parallelTransport(dirOld, mp.fwd, mp.dir);
+      var arc = Sphere.angleBetween(mp.dir, START_DIR) * Sphere.RADIUS;
+      if (arc > 2600) {
+        // respawn ~2200 m away on a random bearing
+        var bearing = Math.random() * Math.PI * 2;
+        var tangent = Sphere.tangentForward(START_DIR, bearing);
+        mp.dir = Sphere.moveAlong(START_DIR, tangent, 2200 / Sphere.RADIUS);
+        mp.fwd = Sphere.parallelTransport(START_DIR, tangent, mp.dir);
       }
+      var pos3 = Sphere.posAt(mp.dir, mp.altitude);
+      mp.holder.position.set(pos3.x, pos3.y, pos3.z);
+      setHolderOrientation(mp.holder, mp.dir, mp.fwd);
     }
-    for (var j = 0; j < clouds.length; j++) {
-      clouds[j].position.x += 2.2 * dt;
-      if (clouds[j].position.x - START.x > 2200) clouds[j].position.x = START.x - 2200;
-    }
-    camera.position.x = START.x + Math.sin(menuTime * 0.12) * 30;
-    camera.position.y = 155 + Math.sin(menuTime * 0.07) * 12;
-    camera.position.z = START.z - 130;
-    camera.lookAt(START.x, 150, START.z + 320);
+    // camera hovers over START_DIR looking ~800 m north along the surface,
+    // so the curved hex horizon is visible
+    var camPos = Sphere.posAt(START_DIR, 180);
+    var f = Sphere.frame(START_DIR);
+    var sway = Math.sin(menuTime * 0.12) * 30;
+    camera.up.set(START_DIR.x, START_DIR.y, START_DIR.z);
+    camera.position.set(
+      camPos.x + f.east.x * sway,
+      camPos.y + f.east.y * sway,
+      camPos.z + f.east.z * sway
+    );
+    var lookDir = Sphere.moveAlong(START_DIR, Sphere.tangentForward(START_DIR, 0), 800 / Sphere.RADIUS);
+    var lookPos = Sphere.posAt(lookDir, 150);
+    camera.lookAt(lookPos.x, lookPos.y, lookPos.z);
     renderer.render(scene, camera);
   }
 
@@ -1508,20 +1607,25 @@
 
   function startUTurn() {
     if (uTurn || !plane) return;
-    uTurn = { t: 0, duration: U_TURN_DURATION, startHeading: plane.heading };
+    uTurn = { t: 0, duration: U_TURN_DURATION, e: 0 };
   }
 
   function updateUTurn(dt) {
     uTurn.t += dt;
     var t = Math.min(1, uTurn.t / uTurn.duration);
     var e = easeInOutCubic(t);
-    plane.heading = uTurn.startHeading + Math.PI * e;
+    // incremental: rotate fwd around dir by the eased delta, then move along
+    var delta = Math.PI * (e - uTurn.e);
+    uTurn.e = e;
+    var dirOld = plane.dir;
+    plane.fwd = Sphere.turnFwd(plane.dir, plane.fwd, delta);
+    var arc = (plane.speed * dt) / (Sphere.RADIUS + plane.alt);
+    plane.dir = Sphere.moveAlong(plane.dir, plane.fwd, arc);
+    plane.fwd = Sphere.parallelTransport(dirOld, plane.fwd, plane.dir);
+    plane.heading = Sphere.headingFromFwd(plane.dir, plane.fwd);
     plane.roll = Math.sin(Math.PI * e) * 0.9;
     plane.pitch = 0;
-    plane.pos.x += Math.sin(plane.heading) * plane.speed * dt;
-    plane.pos.z += Math.cos(plane.heading) * plane.speed * dt;
     if (t >= 1) {
-      plane.heading = uTurn.startHeading + Math.PI;
       plane.roll = 0;
       uTurn = null;
     }
@@ -1533,7 +1637,7 @@
     lastTime = now;
 
     var ring = ringSet.rings[0];
-    var prevPos = { x: plane.pos.x, y: plane.pos.y, z: plane.pos.z };
+    var prevPos = Physics.posOf(plane);
     var exhausted = fatigue.energy <= 0;
     var controls;
     if (autopilot && autopilot.enabled && !exhausted && !uTurn) {
@@ -1557,7 +1661,8 @@
       plane = Physics.updatePlane(plane, controls, dt);
     }
 
-    if (ring && Rings.checkRingPass(prevPos, plane.pos, ring)) {
+    var currPos = Physics.posOf(plane);
+    if (ring && Rings.checkRingPass(prevPos, currPos, ring)) {
       state.streak++;
       var speedMult = Rings.speedMultiplier(plane.speed);
       var streakMult = Rings.streakMultiplier(state.streak);
@@ -1574,24 +1679,26 @@
       Rings.advanceRing(ringSet, Math.random);
       if (autopilot) Autopilot.reset(autopilot);
     } else if (ring) {
-      // Missed the ring: crossed the plane without entering the hole.
-      // Streak and streak multiplier are reset.
-      var sn = { x: Math.sin(ring.heading), z: Math.cos(ring.heading) };
-      var prevSigned = (prevPos.x - ring.center.x) * sn.x + (prevPos.z - ring.center.z) * sn.z;
-      var curSigned = (plane.pos.x - ring.center.x) * sn.x + (plane.pos.z - ring.center.z) * sn.z;
+      // Missed the ring: crossed the ring's plane without entering the hole.
+      // Streak and streak multiplier are reset. Signed distance is a 3D dot
+      // with the ring normal.
+      var prevSigned = Sphere.dot(Sphere.sub(prevPos, ring.center), ring.normal);
+      var curSigned = Sphere.dot(Sphere.sub(currPos, ring.center), ring.normal);
       if (prevSigned < 0 && curSigned >= 0) {
         recordTopScore();
         state.streak = 0;
       }
     }
 
-    if (plane.pos.y <= 2 && !state.crashed) {
+    if (plane.alt <= 2 && !state.crashed) {
       state.crashed = true;
       recordTopScore();
       state.streak = 0;
-      plane.pos.y = 150;
+      // respawn in place: keep dir/fwd, restore altitude
+      plane.alt = 150;
       plane.pitch = 0;
       plane.roll = 0;
+      plane.fallSpeed = 0;
       Input.clearKeys(inputState);
       // The crash restores the pilot fully.
       Fatigue.resetFatigue(fatigue);
@@ -1642,10 +1749,10 @@
     updateTerrain(plane);
     updateClouds(plane);
     updateStorms(dt, plane);
-    updateGulls(dt, plane);
+    updateGulls(dt);
     updateGullAudio(now / 1000, plane);
     updateCityHorn(now / 1000, plane);
-    updateShips(dt, plane);
+    updateShips(dt);
 
     // mayday alarm while falling at very low speed
     if (plane.speed < 35 && !state.crashed) {
@@ -1662,17 +1769,24 @@
     updateCamera(plane);
     applyScreenShake();
 
-    planeMesh.position.set(plane.pos.x, plane.pos.y, plane.pos.z);
-    planeMesh.rotation.y = plane.heading;
+    // sun follows the player (constant light direction)
+    var planePos3 = Physics.posOf(plane);
+    if (sunLight) {
+      sunLight.position.set(planePos3.x + 500, planePos3.y + 1100, planePos3.z + 250);
+      sunTarget.position.set(planePos3.x, planePos3.y, planePos3.z);
+    }
+
+    planeHolder.position.set(planePos3.x, planePos3.y, planePos3.z);
+    setHolderOrientation(planeHolder, plane.dir, plane.fwd);
     planeMesh.rotation.x = -plane.pitch;
     planeMesh.rotation.z = -plane.roll;
 
-    state.altitude = plane.pos.y;
+    state.altitude = plane.alt;
     state.speed = plane.speed;
     state.heading = plane.heading;
     state.nextRing = ringSet.rings[0] || null;
     if (state.nextRing) {
-      state.arrowAngle = Rings.bearingTo(state.nextRing, plane.pos, plane.heading);
+      state.arrowAngle = Rings.bearingTo(state.nextRing, planePos3, plane.dir, plane.fwd);
     } else {
       state.arrowAngle = 0;
     }
@@ -1768,7 +1882,7 @@
       cancelAnimationFrame(menuAnimId);
       menuAnimId = null;
     }
-    for (var i = 0; i < menuPlanes.length; i++) scene.remove(menuPlanes[i].mesh);
+    for (var i = 0; i < menuPlanes.length; i++) scene.remove(menuPlanes[i].holder);
     menuPlanes = [];
     document.body.classList.remove('menu-mode');
     var startScreen = document.getElementById('start-screen');
@@ -1779,10 +1893,12 @@
       var canvas = document.getElementById('c');
       initScene(canvas);
     }
-    plane = Physics.createPlane({ pos: { x: START.x, y: START.y, z: START.z }, type: selectedType });
+    plane = Physics.createPlane({ dir: START_DIR, alt: 150, type: selectedType });
     inputState = Input.createInputState();
-    ringSet = Rings.createRingSet({ x: START.x, y: START.y, z: START.z });
+    ringSet = Rings.createRingSet(START_DIR, 150, 0);
     fatigue = Fatigue.createFatigueState();
+    uTurn = null;
+    terrainKey = ''; // force a terrain rebuild around the new position
     // Autopilot speed profile per plane type: fighter holds faster speeds,
     // everyone else at the classic 60/120.
     var autoProfile = selectedType === 'fighter'
@@ -1795,7 +1911,9 @@
     Sound.init();
     loadTopScore();
     planeMesh = buildPlane(selectedType, selectedColor);
-    scene.add(planeMesh);
+    planeHolder = new THREE.Group();
+    planeHolder.add(planeMesh);
+    scene.add(planeHolder);
     initParticles();
     gullFlocks = {};
     gullTime = 0;

@@ -1,20 +1,35 @@
 const test = require('node:test');
 const assert = require('node:assert');
+require('../src/logic/sphere.js');
 require('../src/logic/terrain.js');
 require('../src/logic/traffic.js');
+const S = globalThis.Sphere;
+const T = globalThis.Terrain;
 const { nearestCityDistance, hornVolume, getHornInterval } = globalThis.Traffic;
 
-test('nearestCityDistance is positive and finite in non-city regions', () => {
-  const dist = nearestCityDistance({ x: 480, y: 150, z: 480 });
-  assert.ok(dist >= 0 && Number.isFinite(dist), `dist=${dist}`);
+test('nearestCityDistance is non-negative (finite or Infinity)', () => {
+  const dir = S.normalize({ x: 0.35, y: 0.9, z: 0.25 });
+  const dist = nearestCityDistance(dir);
+  assert.ok(dist >= 0, `dist=${dist}`);
+  assert.ok(Number.isFinite(dist) || dist === Infinity, `dist=${dist}`);
 });
 
-test('nearestCityDistance respects terrain regions (field/sea/city/village)', () => {
-  const pos = { x: 480, y: 150, z: 480 };
-  const d = nearestCityDistance(pos);
-  // If we found a nearby city chunk, distance is finite and >= 0;
-  // elsewhere it should still return a number (far-away fallback).
-  assert.ok(d >= 0);
+test('a plane standing on a city tile has ~zero distance to a city', () => {
+  const cityTile = T.tiles.find((t) => t.region === 'city');
+  assert.ok(cityTile, 'no city tiles on the planet');
+  const dist = nearestCityDistance(cityTile.dir);
+  assert.ok(dist >= 0 && dist < 1, `expected ~0 on a city tile, got ${dist}`);
+});
+
+test('nearestCityDistance grows away from cities', () => {
+  // A sea tile far from any city tile within the scan radius should report a
+  // larger distance than a city tile itself.
+  const cityTile = T.tiles.find((t) => t.region === 'city');
+  const seaTile = T.tiles.find((t) => t.region === 'sea');
+  assert.ok(cityTile && seaTile);
+  const dCity = nearestCityDistance(cityTile.dir);
+  const dSea = nearestCityDistance(seaTile.dir);
+  assert.ok(dCity < dSea || dSea === Infinity, `city ${dCity} should be nearer than sea ${dSea}`);
 });
 
 test('hornVolume is 0 beyond the audible radius', () => {

@@ -2,64 +2,66 @@ const test = require('node:test');
 const assert = require('node:assert');
 require('../src/logic/birds.js');
 const {
-  flockForChunk,
+  flockForTile,
   birdPosition,
-  DEFAULT_CHUNK_SIZE,
   GULLS_PER_FLOCK_MIN,
   GULLS_PER_FLOCK_MAX,
   ALTITUDE_MIN,
-  ALTITUDE_MAX
+  ALTITUDE_MAX,
+  ORBIT_RADIUS_MIN,
+  ORBIT_RADIUS_MAX,
+  TILE_REACH
 } = globalThis.Birds;
 
-test('flockForChunk is deterministic for the same chunk', () => {
-  assert.deepStrictEqual(flockForChunk(3, 5), flockForChunk(3, 5));
-  assert.deepStrictEqual(flockForChunk(-4, 2), flockForChunk(-4, 2));
+test('flockForTile is deterministic for the same tile', () => {
+  assert.deepStrictEqual(flockForTile(3), flockForTile(3));
+  assert.deepStrictEqual(flockForTile(4001), flockForTile(4001));
 });
 
 test('flock size stays within the configured range', () => {
-  for (let i = -6; i <= 6; i++) {
-    const flock = flockForChunk(i, i * 3);
+  for (let i = 0; i < 40; i++) {
+    const flock = flockForTile(i * 97);
     assert.ok(
       flock.birds.length >= GULLS_PER_FLOCK_MIN && flock.birds.length <= GULLS_PER_FLOCK_MAX,
-      `flock at ${i} has ${flock.birds.length} birds`
+      `flock at ${i * 97} has ${flock.birds.length} birds`
     );
   }
 });
 
-test('bird orbit centers lie inside the chunk', () => {
-  const size = DEFAULT_CHUNK_SIZE;
-  const flock = flockForChunk(2, -3);
-  const originX = 2 * size;
-  const originZ = -3 * size;
-  for (const bird of flock.birds) {
-    assert.ok(bird.cx >= originX && bird.cx <= originX + size, `cx out of chunk: ${bird.cx}`);
-    assert.ok(bird.cz >= originZ && bird.cz <= originZ + size, `cz out of chunk: ${bird.cz}`);
-    assert.ok(bird.radius > 0, 'orbit radius must be positive');
+test('bird orbits stay inside the tile (reach within the hex inradius)', () => {
+  for (let i = 0; i < 40; i++) {
+    const flock = flockForTile(i * 131 + 7);
+    for (const bird of flock.birds) {
+      // center + orbit radius + margin must fit inside the tile reach
+      const reach = Math.hypot(bird.e, bird.n) + bird.radius;
+      assert.ok(reach <= TILE_REACH, `bird orbit reach ${reach} exceeds tile reach ${TILE_REACH}`);
+      assert.ok(bird.radius >= ORBIT_RADIUS_MIN && bird.radius <= ORBIT_RADIUS_MAX, `radius ${bird.radius}`);
+    }
   }
 });
 
 test('gulls fly within the configured altitude band', () => {
   for (let i = 0; i < 20; i++) {
-    const flock = flockForChunk(i, i + 7);
+    const flock = flockForTile(i + 3);
     for (const bird of flock.birds) {
       assert.ok(
-        bird.y >= ALTITUDE_MIN && bird.y <= ALTITUDE_MAX,
-        `altitude ${bird.y} outside [${ALTITUDE_MIN}, ${ALTITUDE_MAX}]`
+        bird.alt >= ALTITUDE_MIN && bird.alt <= ALTITUDE_MAX,
+        `altitude ${bird.alt} outside [${ALTITUDE_MIN}, ${ALTITUDE_MAX}]`
       );
     }
   }
 });
 
 test('birdPosition orbits its center and stays in the altitude band', () => {
-  const flock = flockForChunk(1, 1);
+  const flock = flockForTile(11);
   for (const bird of flock.birds) {
     for (let t = 0; t <= 20; t += 0.5) {
       const p = birdPosition(bird, t);
-      const dx = p.x - bird.cx;
-      const dz = p.z - bird.cz;
-      assert.ok(Math.hypot(dx, dz) <= bird.radius + 1e-6, `bird left its orbit at t=${t}`);
-      assert.ok(p.y >= ALTITUDE_MIN - bird.bobAmp - 1e-6, `bird too low at t=${t}: ${p.y}`);
-      assert.ok(p.y <= ALTITUDE_MAX + bird.bobAmp + 1e-6, `bird too high at t=${t}: ${p.y}`);
+      const de = p.e - bird.e;
+      const dn = p.n - bird.n;
+      assert.ok(Math.hypot(de, dn) <= bird.radius + 1e-6, `bird left its orbit at t=${t}`);
+      assert.ok(p.alt >= ALTITUDE_MIN - bird.bobAmp - 1e-6, `bird too low at t=${t}: ${p.alt}`);
+      assert.ok(p.alt <= ALTITUDE_MAX + bird.bobAmp + 1e-6, `bird too high at t=${t}: ${p.alt}`);
       assert.ok(Number.isFinite(p.heading), 'heading must be finite');
       assert.ok(Number.isFinite(p.flap), 'flap must be finite');
     }
@@ -67,22 +69,20 @@ test('birdPosition orbits its center and stays in the altitude band', () => {
 });
 
 test('birdPosition moves over time', () => {
-  const bird = flockForChunk(5, 5).birds[0];
+  const bird = flockForTile(5).birds[0];
   const a = birdPosition(bird, 0);
   const b = birdPosition(bird, 1.5);
-  assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 0.5, 'bird should move between samples');
+  assert.ok(Math.hypot(a.e - b.e, a.n - b.n) > 0.5, 'bird should move between samples');
 });
 
-test('different chunks produce different flocks', () => {
-  const a = flockForChunk(1, 2);
-  const b = flockForChunk(8, -5);
+test('different tiles produce different flocks', () => {
+  const a = flockForTile(1);
+  const b = flockForTile(2);
   assert.notDeepStrictEqual(a.birds, b.birds);
 });
 
-test('flock center sits inside the chunk', () => {
-  const size = DEFAULT_CHUNK_SIZE;
-  const flock = flockForChunk(-2, 4);
-  assert.ok(flock.center.x >= -2 * size && flock.center.x <= -2 * size + size);
-  assert.ok(flock.center.z >= 4 * size && flock.center.z <= 4 * size + size);
-  assert.ok(flock.center.y >= ALTITUDE_MIN && flock.center.y <= ALTITUDE_MAX);
+test('flock center sits inside the tile', () => {
+  const flock = flockForTile(17);
+  assert.ok(Math.hypot(flock.center.e, flock.center.n) <= TILE_REACH);
+  assert.ok(flock.center.alt >= ALTITUDE_MIN && flock.center.alt <= ALTITUDE_MAX);
 });

@@ -72,7 +72,7 @@
       scale.style.transform = 'translateY(' + Y + 'px)';
     }
     if (nextMarker && scale && state.nextRing) {
-      var nextH = state.nextRing.center.y;
+      var nextH = state.nextRing.alt;
       // Marker is inside the translated scale, so its track-coord is
       // Y - getPosition(nextH). Clamp it to the visible track (0..170px)
       // so the ring altitude is always visible even when out of range.

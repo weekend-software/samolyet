@@ -1,6 +1,8 @@
 # Flight Simulator
 
-A casual HTML5 3D arcade flight simulator. Pilot a low-poly plane over an endless patchwork of colored farm fields, threading rings for points. No fuel limit — just score-chasing with slow, deliberate turns. Your pilot gets tired over time (~2 minutes to exhaust): below 25% they start yawning, and at 0% you lose control and fall out of the sky until you respawn. A smooth engine hum follows your speed.
+A casual HTML5 3D arcade flight simulator on a **tiny spherical planet**. The world is a Goldberg-style hex mesh: 4002 surface tiles (hexagons with 12 pentagons at the icosahedron corners), ~250 m across, forming a planet with a 4.2 km radius and a ~26.4 km circumference — small enough to **fly around the world in a few minutes**. Terrain is a patchwork of colored fields, seas with ships and gulls, cities and villages. Thread rings for points; the ring route wraps around the sphere, so you can circumnavigate. No fuel limit — just score-chasing with slow, deliberate turns. Your pilot gets tired over time (~2 minutes to exhaust): below 25% they start yawning, and at 0% you lose control and fall out of the sky until you respawn. A smooth engine hum follows your speed.
+
+Flying "straight" traces a great circle: keep the nose steady and you will return to your starting point after one circumference. All motion is spherical — position is a direction on the sphere plus altitude, forward is parallel-transported along the path, and the camera's up vector always points radially outward.
 
 ## Play
 
@@ -54,13 +56,18 @@ Pure logic modules (`src/logic/*.js`) are Three.js-free and unit-tested. The ren
 
 - `index.html` — entry page
 - `src/main.js` — entry point + keyboard wiring
-- `src/game.js` — Three.js scene, camera, loop, crash/respawn
+- `src/game.js` — Three.js scene, camera, loop, crash/respawn (spherical scene: merged hex-tile mesh, radial camera up, tile-local props)
 - `src/hud.js` — DOM HUD (GPS device, altimeter, compass, speedometer, FPS)
-- `src/logic/physics.js` — plane physics (pure)
-- `src/logic/terrain.js` — crop-field color/chunk math (pure)
-- `src/logic/rings.js` — ring route/collision/scoring (pure)
+- `src/logic/sphere.js` — spherical vector math: great circles, parallel transport, tangent frames, horizon distance (pure)
+- `src/logic/physics.js` — plane physics on the sphere: direction + altitude state, great-circle motion (pure)
+- `src/logic/terrain.js` — Goldberg hex planet: 4002 tiles, regions (sea/city/village/field), buildings (pure)
+- `src/logic/rings.js` — ring route/collision/scoring on the sphere (pure)
 - `src/logic/input.js` — keyboard state (pure)
-- `src/logic/autopilot.js` — autopilot state machine (pure); 100% steering toward the next ring, 60 m/s hold, ring-miss recovery
+- `src/logic/autopilot.js` — autopilot state machine (pure); tangent-plane steering toward the next ring, 60 m/s hold, ring-miss recovery
 - `src/logic/fatigue.js` — pilot stamina depletion + pass-out thresholds (pure)
-- `src/logic/birds.js` — deterministic seagull flocks over sea chunks (pure)
+- `src/logic/birds.js` — deterministic seagull flocks over sea tiles (pure)
+- `src/logic/ships.js` — deterministic ships parked on sea tiles (pure)
+- `src/logic/storms.js` — storm cells anchored to the surface (pure)
+- `src/logic/traffic.js` — city horn distance/volume (pure)
+- `src/logic/radio.js` — radio communication messages (pure)
 - `src/audio.js` — Web Audio engine hum, yawn and seagull SFX
