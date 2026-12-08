@@ -124,105 +124,232 @@
     var dark = new THREE.MeshLambertMaterial({ color: 0x2c3e50, flatShading: true });
 
     if (type === 'biplane') {
-      // antonov an-2 — agricultural crop duster: single high wing on struts,
-      // tractor propeller, radial nose cowl, tail-wheel gear, rear cargo rack
-      // accent material is light glass for the pilot canopy
+      // antonov an-2 — agricultural crop duster ("corn plane") redrawn from
+      // scratch: parasol wing on diagonal struts, radial-engine cowl with a
+      // two-blade tractor prop, teardrop wheel spats on fixed gear, and
+      // crop-dusting spray booms under the wing
+      // accent material is light glass for the cockpit windows
       var accent = new THREE.MeshLambertMaterial({ color: 0xd9e2ec, flatShading: true });
 
-      // fuselage + radial engine nose cowl
-      var fuselage = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.3, 9), mat);
+      // fuselage — custom loft: elliptical sections stacked along z, deep cabin
+      // blending into a slim tail cone, both ends capped with vertex fans
+      var SEGS = 12;
+      var sections = [
+        [4.70, 0.86, 0.88], [3.60, 1.02, 1.10], [1.80, 1.04, 1.12], [-0.20, 0.98, 1.04],
+        [-2.20, 0.84, 0.88], [-3.90, 0.66, 0.70], [-5.20, 0.48, 0.52], [-6.10, 0.30, 0.34]
+      ];
+      var loftPos = [];
+      var loftIdx = [];
+      var si, ai, ang, q0, q1;
+      for (si = 0; si < sections.length; si++) {
+        for (ai = 0; ai < SEGS; ai++) {
+          ang = (ai / SEGS) * Math.PI * 2;
+          loftPos.push(Math.cos(ang) * sections[si][1], Math.sin(ang) * sections[si][2], sections[si][0]);
+        }
+      }
+      for (si = 0; si < sections.length - 1; si++) {
+        for (ai = 0; ai < SEGS; ai++) {
+          q0 = si * SEGS + ai;
+          q1 = si * SEGS + (ai + 1) % SEGS;
+          loftIdx.push(q0, q1 + SEGS, q1);
+          loftIdx.push(q0, q0 + SEGS, q1 + SEGS);
+        }
+      }
+      // nose cap: fan from the tip vertex onto the first ring (hidden in the cowl)
+      var noseTip = loftPos.length / 3;
+      loftPos.push(0, 0, sections[0][0] + 0.15);
+      for (ai = 0; ai < SEGS; ai++) {
+        loftIdx.push(noseTip, ai, (ai + 1) % SEGS);
+      }
+      // tail cap: cone from the last ring to an apex aft of it
+      var tailRing = (sections.length - 1) * SEGS;
+      var tailApex = loftPos.length / 3;
+      loftPos.push(0, 0, sections[sections.length - 1][0] - 0.15);
+      for (ai = 0; ai < SEGS; ai++) {
+        loftIdx.push(tailApex, tailRing + (ai + 1) % SEGS, tailRing + ai);
+      }
+      var fusGeo = new THREE.BufferGeometry();
+      fusGeo.setAttribute('position', new THREE.Float32BufferAttribute(loftPos, 3));
+      fusGeo.setIndex(loftIdx);
+      fusGeo.computeVertexNormals();
+      var fuselage = new THREE.Mesh(fusGeo, mat);
       group.add(fuselage);
-      var nose = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.08, 1.7, 8), mat);
-      nose.rotation.x = Math.PI / 2;
-      nose.position.set(0, 0, 5.15);
-      group.add(nose);
-      var cowlRing = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.3, 8), dark);
-      cowlRing.rotation.x = Math.PI / 2;
-      cowlRing.position.set(0, 0, 6.0);
-      group.add(cowlRing);
 
-      // tractor propeller — hub + 2 blades
-      var propHub = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.6, 8), dark);
+      // radial engine cowl + face ring + prop hub + two-blade propeller
+      var cowl = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 0.98, 1.7, 12), mat);
+      cowl.rotation.x = Math.PI / 2;
+      cowl.position.set(0, 0, 5.0);
+      group.add(cowl);
+      var cowlRing = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.1, 12), dark);
+      cowlRing.rotation.x = Math.PI / 2;
+      cowlRing.position.set(0, 0, 5.88);
+      group.add(cowlRing);
+      var propHub = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.32, 0.5, 10), dark);
       propHub.rotation.x = Math.PI / 2;
-      propHub.position.set(0, 0, 6.3);
+      propHub.position.set(0, 0, 6.1);
       group.add(propHub);
-      var bladeV = new THREE.Mesh(new THREE.BoxGeometry(0.34, 3.6, 0.16), dark);
-      bladeV.position.set(0, 0, 6.32);
+      var bladeV = new THREE.Mesh(new THREE.BoxGeometry(0.3, 3.9, 0.13), dark);
+      bladeV.position.set(0, 0, 6.15);
       group.add(bladeV);
-      var bladeH = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.34, 0.16), dark);
-      bladeH.position.set(0, 0, 6.32);
+      var bladeH = new THREE.Mesh(new THREE.BoxGeometry(3.9, 0.3, 0.13), dark);
+      bladeH.position.set(0, 0, 6.15);
       group.add(bladeH);
 
-      // single high wing on 4 struts
-      var wing = new THREE.Mesh(new THREE.BoxGeometry(14, 0.3, 2.1), mat);
-      wing.position.set(0, 1.85, 0.3);
+      // exhaust stacks off the cowl flanks, angled back and down
+      var exhaustGeo = new THREE.CylinderGeometry(0.11, 0.13, 1.1, 8);
+      var exhaustL = new THREE.Mesh(exhaustGeo, dark);
+      exhaustL.rotation.x = Math.PI / 2 - 0.3;
+      exhaustL.position.set(-0.92, -0.3, 4.8);
+      group.add(exhaustL);
+      var exhaustR = new THREE.Mesh(exhaustGeo, dark);
+      exhaustR.rotation.x = Math.PI / 2 - 0.3;
+      exhaustR.position.set(0.92, -0.3, 4.8);
+      group.add(exhaustR);
+
+      // parasol wing — one extruded oval planform: slight taper, rounded tips
+      // (the shape lives in XY and extrudes along +Z, laid flat so shape-y
+      // maps to world-z and the thickness drops downward)
+      var wingShape = new THREE.Shape();
+      wingShape.moveTo(0, 1.3);
+      wingShape.lineTo(6.9, 1.12);
+      wingShape.quadraticCurveTo(7.75, 0.95, 7.75, 0);
+      wingShape.quadraticCurveTo(7.75, -0.95, 6.9, -1.12);
+      wingShape.lineTo(0, -1.3);
+      wingShape.lineTo(-6.9, -1.12);
+      wingShape.quadraticCurveTo(-7.75, -0.95, -7.75, 0);
+      wingShape.quadraticCurveTo(-7.75, 0.95, -6.9, 1.12);
+      wingShape.lineTo(0, 1.3);
+      wingShape.closePath();
+      var wing = new THREE.Mesh(
+        new THREE.ExtrudeGeometry(wingShape, { depth: 0.3, bevelEnabled: false }), mat);
+      wing.rotation.x = Math.PI / 2;
+      wing.position.set(0, 1.4, 0.35);
       group.add(wing);
-      var strutGeo = new THREE.BoxGeometry(0.18, 1.15, 0.18);
-      var strut1 = new THREE.Mesh(strutGeo, dark);
-      strut1.position.set(-0.7, 1.225, 0.9);
-      group.add(strut1);
-      var strut2 = new THREE.Mesh(strutGeo, dark);
-      strut2.position.set(0.7, 1.225, 0.9);
-      group.add(strut2);
-      var strut3 = new THREE.Mesh(strutGeo, dark);
-      strut3.position.set(-0.7, 1.225, -0.3);
-      group.add(strut3);
-      var strut4 = new THREE.Mesh(strutGeo, dark);
-      strut4.position.set(0.7, 1.225, -0.3);
-      group.add(strut4);
 
-      // horizontal + vertical stabilizer
-      var tail = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.22, 1.5), dark);
-      tail.position.set(0, -0.1, -4.1);
-      group.add(tail);
-      var vstab = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.6, 1.35), dark);
-      vstab.position.set(0, 1.4, -4.0);
-      group.add(vstab);
+      // wing struts — diagonals from the lower fuselage flanks up to the wing
+      var strutGeo = new THREE.BoxGeometry(0.16, 3.25, 0.16);
+      var strutL = new THREE.Mesh(strutGeo, dark);
+      strutL.position.set(-2.2, 0.275, 0.35);
+      strutL.rotation.z = 1.0406;
+      group.add(strutL);
+      var strutR = new THREE.Mesh(strutGeo, dark);
+      strutR.position.set(2.2, 0.275, 0.35);
+      strutR.rotation.z = -1.0406;
+      group.add(strutR);
 
-      // fixed gear — 2 main wheels on legs + tail wheel on a leg
-      var legGeo = new THREE.BoxGeometry(0.22, 1.0, 0.22);
+      // fixed gear — canted legs, teardrop wheel spats, tires peeking below
+      var legGeo = new THREE.BoxGeometry(0.17, 0.85, 0.2);
       var legL = new THREE.Mesh(legGeo, dark);
-      legL.position.set(-1.05, -1.1, 0.55);
+      legL.position.set(-0.925, -1.0275, 0.55);
+      legL.rotation.z = -0.5761;
       group.add(legL);
       var legR = new THREE.Mesh(legGeo, dark);
-      legR.position.set(1.05, -1.1, 0.55);
+      legR.position.set(0.925, -1.0275, 0.55);
+      legR.rotation.z = 0.5761;
       group.add(legR);
-      var wheelGeo = new THREE.CylinderGeometry(0.52, 0.52, 0.4, 12);
-      var wheelL = new THREE.Mesh(wheelGeo, dark);
-      wheelL.rotation.z = Math.PI / 2;
-      wheelL.position.set(-1.05, -1.72, 0.55);
-      group.add(wheelL);
-      var wheelR = new THREE.Mesh(wheelGeo, dark);
-      wheelR.rotation.z = Math.PI / 2;
-      wheelR.position.set(1.05, -1.72, 0.55);
-      group.add(wheelR);
-      var tailLeg = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.75, 0.16), dark);
-      tailLeg.position.set(0, -0.92, -3.9);
+      var spatShape = new THREE.Shape();
+      spatShape.moveTo(0.45, 0.5);
+      spatShape.quadraticCurveTo(0.92, 0.42, 0.92, 0.02);
+      spatShape.quadraticCurveTo(0.92, -0.38, 0.42, -0.5);
+      spatShape.lineTo(-0.75, -0.4);
+      spatShape.quadraticCurveTo(-1.2, -0.28, -1.2, 0.02);
+      spatShape.quadraticCurveTo(-1.2, 0.34, -0.72, 0.44);
+      spatShape.lineTo(0.45, 0.5);
+      spatShape.closePath();
+      var spatGeo = new THREE.ExtrudeGeometry(spatShape, { depth: 0.55, bevelEnabled: false });
+      spatGeo.translate(0, 0, -0.275); // center the thickness for strict mirroring
+      var spatL = new THREE.Mesh(spatGeo, mat);
+      spatL.rotation.y = -Math.PI / 2;
+      spatL.position.set(-1.05, -1.85, 0.55);
+      group.add(spatL);
+      var spatR = new THREE.Mesh(spatGeo, mat);
+      spatR.rotation.y = -Math.PI / 2;
+      spatR.position.set(1.05, -1.85, 0.55);
+      group.add(spatR);
+      var tireGeo = new THREE.CylinderGeometry(0.44, 0.44, 0.3, 12);
+      var tireL = new THREE.Mesh(tireGeo, dark);
+      tireL.rotation.z = Math.PI / 2;
+      tireL.position.set(-1.05, -1.97, 0.55);
+      group.add(tireL);
+      var tireR = new THREE.Mesh(tireGeo, dark);
+      tireR.rotation.z = Math.PI / 2;
+      tireR.position.set(1.05, -1.97, 0.55);
+      group.add(tireR);
+
+      // tail wheel on its own leg under the rear fuselage
+      var tailLeg = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.7, 0.15), dark);
+      tailLeg.position.set(0, -0.87, -4.75);
       group.add(tailLeg);
-      var tailWheel = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.2, 10), dark);
+      var tailWheel = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.14, 10), dark);
       tailWheel.rotation.z = Math.PI / 2;
-      tailWheel.position.set(0, -1.3, -3.9);
+      tailWheel.position.set(0, -1.3, -4.75);
       group.add(tailWheel);
 
-      // exhaust pipe off the nose cowl
-      var exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 1.3, 6), dark);
-      exhaust.rotation.x = Math.PI / 2;
-      exhaust.position.set(1.02, -0.3, 4.6);
-      group.add(exhaust);
+      // horizontal stabilizer — extruded planform with rounded tips at the fin base
+      var stabShape = new THREE.Shape();
+      stabShape.moveTo(0, 0.875);
+      stabShape.lineTo(2.05, 0.78);
+      stabShape.quadraticCurveTo(2.45, 0.68, 2.45, 0);
+      stabShape.quadraticCurveTo(2.45, -0.68, 2.05, -0.78);
+      stabShape.lineTo(0, -0.875);
+      stabShape.lineTo(-2.05, -0.78);
+      stabShape.quadraticCurveTo(-2.45, -0.68, -2.45, 0);
+      stabShape.quadraticCurveTo(-2.45, 0.68, -2.05, 0.78);
+      stabShape.lineTo(0, 0.875);
+      stabShape.closePath();
+      var stab = new THREE.Mesh(
+        new THREE.ExtrudeGeometry(stabShape, { depth: 0.22, bevelEnabled: false }), mat);
+      stab.rotation.x = Math.PI / 2;
+      stab.position.set(0, 0.35, -5.05);
+      group.add(stab);
 
-      // pilot canopy (light glass)
-      var canopy = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.55, 1.9), accent);
-      canopy.position.set(0, 0.92, 2.55);
-      group.add(canopy);
+      // fin + rudder — extruded profile with a curved leading edge and rounded top
+      var finShape = new THREE.Shape();
+      finShape.moveTo(0, 0);
+      finShape.quadraticCurveTo(-0.55, 1.6, -1.35, 2.52);
+      finShape.quadraticCurveTo(-1.7, 2.95, -2.08, 2.6);
+      finShape.lineTo(-2.28, 1.45);
+      finShape.quadraticCurveTo(-2.42, 0.62, -2.46, 0);
+      finShape.lineTo(0, 0);
+      finShape.closePath();
+      var fin = new THREE.Mesh(
+        new THREE.ExtrudeGeometry(finShape, { depth: 0.22, bevelEnabled: false }), mat);
+      fin.rotation.y = -Math.PI / 2;
+      fin.position.set(0.11, 0.3, -3.5);
+      group.add(fin);
 
-      // rear cargo rack
-      var rack = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.55, 2.0), dark);
-      rack.position.set(0, -0.95, -2.75);
-      group.add(rack);
+      // cockpit glass — raked windshield + side windows
+      var windshield = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.55, 0.55), accent);
+      windshield.position.set(0, 0.92, 4.05);
+      windshield.rotation.x = -0.3;
+      group.add(windshield);
+      var winGeo = new THREE.BoxGeometry(0.1, 0.42, 0.75);
+      var winL = new THREE.Mesh(winGeo, accent);
+      winL.position.set(-0.94, 0.45, 3.3);
+      group.add(winL);
+      var winR = new THREE.Mesh(winGeo, accent);
+      winR.position.set(0.94, 0.45, 3.3);
+      group.add(winR);
 
-      // front antenna
-      var antenna = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.55, 0.07), dark);
-      antenna.position.set(0, 0.9, 3.75);
+      // cargo door outline on the left flank (industrial version)
+      var door = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.85, 1.35), dark);
+      door.position.set(-1.02, 0.05, 1.6);
+      group.add(door);
+
+      // crop-dusting spray booms under the wing
+      var boomGeo = new THREE.CylinderGeometry(0.07, 0.07, 5.8, 8);
+      var boomL = new THREE.Mesh(boomGeo, dark);
+      boomL.rotation.z = Math.PI / 2;
+      boomL.position.set(-4.15, 1.06, 0.15);
+      group.add(boomL);
+      var boomR = new THREE.Mesh(boomGeo, dark);
+      boomR.rotation.z = Math.PI / 2;
+      boomR.position.set(4.15, 1.06, 0.15);
+      group.add(boomR);
+
+      // antenna mast ahead of the wing
+      var antenna = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.45, 0.06), dark);
+      antenna.position.set(0, 1.3, 2.6);
       group.add(antenna);
     } else if (type === 'fighter') {
       // mig-29 — twin-tail delta fighter: side intakes, rear nozzle, wingtip rails
