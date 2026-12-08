@@ -1,21 +1,21 @@
 // Pure traffic-horn logic — no Three.js dependency.
-// Computes distance to the nearest visible city chunk and converts it to a
-// horn volume / cadence so horn signals feel like coming from a city block.
+// Computes the great-circle distance to the nearest visible city tile and
+// converts it to a horn volume / cadence so horn signals feel like coming
+// from a city block.
 (function () {
+  const S = globalThis.Sphere;
   const AUDIBLE = 800;
   const MIN_INTERVAL = 5;
   const MAX_INTERVAL = 14;
+  const SCAN_RADIUS = 1200; // metres of surface scanned for city tiles
 
-  function nearestCityDistance(pos) {
-    const size = Terrain.CHUNK_FIELDS * Terrain.FIELD_SIZE;
-    const chunks = Terrain.visibleChunks(pos);
+  function nearestCityDistance(dir) {
+    const tiles = Terrain.visibleTiles(dir, SCAN_RADIUS);
     let minDist = Infinity;
-    for (let i = 0; i < chunks.length; i++) {
-      const c = chunks[i];
-      if (Terrain.chunkRegion(c.ix, c.iz) !== 'city') continue;
-      const cx = c.ix * size + size / 2;
-      const cz = c.iz * size + size / 2;
-      const d = Math.hypot(pos.x - cx, pos.z - cz);
+    for (let i = 0; i < tiles.length; i++) {
+      const t = Terrain.tiles[tiles[i]];
+      if (t.region !== 'city') continue;
+      const d = S.angleBetween(t.dir, dir) * S.RADIUS;
       if (d < minDist) minDist = d;
     }
     return minDist;
