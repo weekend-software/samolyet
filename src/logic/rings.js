@@ -1,5 +1,9 @@
-// Pure ring logic — no Three.js dependency.
+// Pure ring logic on the sphere — no Three.js dependency.
+// A ring lives at a surface direction + altitude, with a tangent normal (the
+// direction a plane should fly to enter it perpendicularly). The ring "plane"
+// is the 3D plane through the ring center, perpendicular to the normal.
 (function () {
+  const S = globalThis.Sphere;
   const RING_RADIUS = 18;
   const RING_THICKNESS = 1.5;
   const BASE_POINTS = 100;
@@ -17,49 +21,47 @@
   const STREAK_STEP = 0.08;
   const STREAK_MAX_MULT = 5.0;
 
-  function createRing(id, center, heading) {
+  function createRing(id, dir, alt, normal) {
+    const d = S.normalize(dir);
     return {
       id: id,
-      center: { x: center.x, y: center.y, z: center.z },
-      heading: heading,
+      dir: d,
+      alt: alt,
+      normal: S.normalize(S.projectTangent(d, normal)),
+      center: S.posAt(d, alt),
       radius: RING_RADIUS,
       passed: false
     };
   }
 
-  function normal(heading) {
-    return { x: Math.sin(heading), y: 0, z: Math.cos(heading) };
-  }
-
-  function lateral(heading) {
-    return { x: Math.cos(heading), y: 0, z: -Math.sin(heading) };
-  }
-
   function signedDist(pos, ring) {
-    const n = normal(ring.heading);
-    return (pos.x - ring.center.x) * n.x + (pos.z - ring.center.z) * n.z;
+    return S.dot(S.sub(pos, ring.center), ring.normal);
   }
 
-  function bearingTo(ring, pos, heading) {
-    const dx = ring.center.x - pos.x;
-    const dz = ring.center.z - pos.z;
-    const ringBearing = Math.atan2(dx, dz);
-    return (ringBearing - heading) * 180 / Math.PI;
+  // Bearing (degrees) to the ring from a plane at pos/dir/fwd. Positive = the
+  // ring lies to the left of the plane's forward direction (up x fwd side),
+  // matching the flat-game convention where +x was left of heading 0.
+  function bearingTo(ring, pos, dir, fwd) {
+    const toRing = S.projectTangent(dir, S.sub(ring.center, pos));
+    if (S.len(toRing) < 1e-9) return 0;
+    return S.signedAngleAround(dir, fwd, toRing) * 180 / Math.PI;
   }
 
   function generateNextRing(prev, rng) {
     rng = rng || Math.random;
-    const newHeading = prev.heading + (rng() - 0.5) * 0.6;
-    const forward = normal(newHeading);
-    const side = lateral(newHeading);
+    // Jitter the course around the previous ring's normal, then walk great
+    // circles: forward by 400-600 m, then sideways by up to ±120 m.
+    const jitter = (rng() - 0.5) * 0.6;
+    let fwd = S.turnFwd(prev.dir, prev.normal, jitter);
     const distance = 400 + rng() * 200;
     const lateralOffset = (rng() - 0.5) * 240;
-    const center = {
-      x: prev.center.x + forward.x * distance + side.x * lateralOffset,
-      y: 80 + rng() * 140,
-      z: prev.center.z + forward.z * distance + side.z * lateralOffset
-    };
-    return createRing(prev.id + 1, center, newHeading);
+    const dirA = S.moveAlong(prev.dir, fwd, distance / S.RADIUS);
+    const fwdA = S.parallelTransport(prev.dir, fwd, dirA);
+    const lateral = S.normalize(S.cross(dirA, fwdA));
+    const dir = S.moveAlong(dirA, lateral, lateralOffset / S.RADIUS);
+    const normal = S.parallelTransport(dirA, fwdA, dir);
+    const alt = 80 + rng() * 140;
+    return createRing(prev.id + 1, dir, alt, normal);
   }
 
   function checkRingPass(prevPos, currPos, ring) {
@@ -69,16 +71,8 @@
     if ((prevD > 0 && currD <= 0) || (prevD < 0 && currD >= 0)) {
       // crossing point = lerp along segment
       const t = prevD / (prevD - currD);
-      const cross = {
-        x: prevPos.x + (currPos.x - prevPos.x) * t,
-        y: prevPos.y + (currPos.y - prevPos.y) * t,
-        z: prevPos.z + (currPos.z - prevPos.z) * t
-      };
-      const dx = cross.x - ring.center.x;
-      const dy = cross.y - ring.center.y;
-      const dz = cross.z - ring.center.z;
-      const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-      return dist < ring.radius;
+      const cross = S.lerp(prevPos, currPos, t);
+      return S.dist(cross, ring.center) < ring.radius;
     }
     return false;
   }
@@ -108,10 +102,16 @@
     return Math.round(base * speedMultiplier(speed) * streakMultiplier(streak));
   }
 
-  function createRingSet(startPos, heading) {
-    startPos = startPos || { x: 0, y: 150, z: 0 };
+  // First ring: 300 m ahead of the start along the given heading.
+  function createRingSet(startDir, startAlt, heading) {
+    startDir = startDir || { x: 0, y: 0, z: 1 };
+    startAlt = startAlt != null ? startAlt : 150;
     heading = heading != null ? heading : 0;
-    return { rings: [createRing(1, { x: startPos.x, y: startPos.y, z: startPos.z + 300 }, heading)] };
+    const d = S.normalize(startDir);
+    const fwd = S.tangentForward(d, heading);
+    const dir = S.moveAlong(d, fwd, 300 / S.RADIUS);
+    const normal = S.parallelTransport(d, fwd, dir);
+    return { rings: [createRing(1, dir, startAlt, normal)] };
   }
 
   function advanceRing(set, rng) {
@@ -139,6 +139,6 @@
     STREAK_MAX_MULT: STREAK_MAX_MULT,
     createRingSet: createRingSet,
     advanceRing: advanceRing,
-    bearingTo: bearingTo,
+    bearingTo: bearingTo
   };
 })();
