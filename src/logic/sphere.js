@@ -154,6 +154,16 @@
     return RADIUS * Math.acos(Math.max(-1, Math.min(1, RADIUS / r)));
   }
 
+  // Geographic coordinates on the sphere, in degrees. Consistent with frame():
+  // the north pole is world +Y, east = up x north, so longitude grows towards
+  // the east (lon = atan2(-x, z), lat = asin(y)).
+  function latLonOf(dir) {
+    const d = normalize(dir);
+    const lat = Math.asin(Math.max(-1, Math.min(1, d.y))) * 180 / Math.PI;
+    const lon = Math.atan2(-d.x, d.z) * 180 / Math.PI;
+    return { lat: lat, lon: lon };
+  }
+
   function normalizeAngle(a) {
     while (a > Math.PI) a -= Math.PI * 2;
     while (a <= -Math.PI) a += Math.PI * 2;
@@ -185,6 +195,7 @@
     posAt: posAt,
     dirAtArc: dirAtArc,
     horizonArc: horizonArc,
+    latLonOf: latLonOf,
     normalizeAngle: normalizeAngle
   };
 })();

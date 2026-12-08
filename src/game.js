@@ -7,6 +7,8 @@
   var visibleTileIds = [];    // tile ids in view (refreshed with the terrain)
   var innerSphere = null;     // dark sphere under the hex tiles
   var sunLight = null, sunTarget = null;
+  var moonLight = null, moonTarget = null;
+  var sunSprite = null, moonSprite = null;
   var clouds = [];            // { mesh (holder), dir, alt }
   var ringMeshes = {};
   var guideRingMeshes = [];
@@ -98,6 +100,9 @@
     streak: 0,
     altitude: 150,
     speed: 60,
+    dir: null,
+    distance: 0,
+    flightTime: 0,
     nextRing: null,
     arrowAngle: 0,
     crashed: false,
@@ -118,13 +123,23 @@
     scene.fog = new THREE.Fog(0x87b5e0, 350, 3200);
     camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 12000);
     camera.position.set(0, 160, -25);
-    scene.add(new THREE.AmbientLight(0xffffff, 0.7));
-    // Sun follows the player so the light direction stays constant.
-    sunLight = new THREE.DirectionalLight(0xffffff, 0.9);
+    // Lighting: a warm strong SUN and a cool weak MOON on the opposite side of
+    // the sky. Both are anchored to the player's local geographic frame (see
+    // skyDirection) so they keep a fixed place above the horizon everywhere on
+    // the planet — crossing to the other hemisphere never lights things from
+    // below or the side. A little cool ambient keeps shadow sides readable.
+    scene.add(new THREE.AmbientLight(0x9fb4d8, 0.45));
+    sunLight = new THREE.DirectionalLight(0xffe0b0, 0.9);  // warm, strong
     sunTarget = new THREE.Object3D();
     sunLight.target = sunTarget;
     scene.add(sunLight);
     scene.add(sunTarget);
+    moonLight = new THREE.DirectionalLight(0xa8c4ff, 0.28); // cool, weak
+    moonTarget = new THREE.Object3D();
+    moonLight.target = moonTarget;
+    scene.add(moonLight);
+    scene.add(moonTarget);
+    initSkyBodies();
     // Dark inner sphere visible through the hex seams. It sits just under the
     // tile shell so the tiles read as hugging the planet instead of floating
     // above it; the extra segments keep the polyhedral approximation from
@@ -784,6 +799,98 @@
     holder.quaternion.setFromRotationMatrix(_basisM);
   }
 
+  // --- Sun and moon ---
+  // Fixed positions in the player's local sky: azimuth measured from north
+  // towards east (compass bearing), elevation above the local horizon. The
+  // world direction is rebuilt from the geographic frame every frame, so the
+  // sun stays on one side above the horizon and the moon on the opposite side
+  // in every hemisphere — clouds are lit by them consistently everywhere.
+  var SUN_AZIMUTH = 65, SUN_ELEVATION = 38;    // degrees — warm strong side
+  var MOON_AZIMUTH = 245, MOON_ELEVATION = 30; // degrees — opposite, cool weak
+  var SKY_BODY_DIST = 8000; // metres from the plane (camera far is 12000)
+
+  function skyDirection(dir, azimuthDeg, elevationDeg) {
+    var f = Sphere.frame(dir);
+    var a = azimuthDeg * Math.PI / 180;
+    var e = elevationDeg * Math.PI / 180;
+    var h = Math.cos(e);
+    var t = {
+      x: f.north.x * Math.cos(a) * h + f.east.x * Math.sin(a) * h,
+      y: f.north.y * Math.cos(a) * h + f.east.y * Math.sin(a) * h,
+      z: f.north.z * Math.cos(a) * h + f.east.z * Math.sin(a) * h
+    };
+    return Sphere.normalize(Sphere.add(t, Sphere.scale(f.up, Math.sin(e))));
+  }
+
+  function makeGlowTexture(stops) {
+    var c = document.createElement('canvas');
+    c.width = c.height = 256;
+    var ctx = c.getContext('2d');
+    var g = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
+    for (var i = 0; i < stops.length; i++) g.addColorStop(stops[i][0], stops[i][1]);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 256);
+    return new THREE.CanvasTexture(c);
+  }
+
+  function initSkyBodies() {
+    // Visible sun: bright warm core with a wide soft glow.
+    sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: makeGlowTexture([
+        [0, 'rgba(255,255,255,1)'],
+        [0.18, 'rgba(255,247,216,0.98)'],
+        [0.38, 'rgba(255,219,150,0.5)'],
+        [0.7, 'rgba(255,199,120,0.14)'],
+        [1, 'rgba(255,190,110,0)']
+      ]),
+      transparent: true, fog: false, depthWrite: false
+    }));
+    sunSprite.scale.set(780, 780, 1);
+    scene.add(sunSprite);
+    // Visible moon: smaller, cool, gentler glow.
+    moonSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: makeGlowTexture([
+        [0, 'rgba(255,255,255,1)'],
+        [0.26, 'rgba(228,238,255,0.95)'],
+        [0.44, 'rgba(192,212,255,0.38)'],
+        [0.75, 'rgba(172,196,255,0.1)'],
+        [1, 'rgba(160,185,255,0)']
+      ]),
+      transparent: true, fog: false, depthWrite: false
+    }));
+    moonSprite.scale.set(430, 430, 1);
+    scene.add(moonSprite);
+  }
+
+  // Place the sun/moon lights and their visible discs relative to the plane.
+  function updateSkyBodies(planePos3, dir) {
+    if (!sunLight) return;
+    var sunDir = skyDirection(dir, SUN_AZIMUTH, SUN_ELEVATION);
+    var moonDir = skyDirection(dir, MOON_AZIMUTH, MOON_ELEVATION);
+    sunLight.position.set(
+      planePos3.x + sunDir.x * 2500,
+      planePos3.y + sunDir.y * 2500,
+      planePos3.z + sunDir.z * 2500);
+    sunTarget.position.set(planePos3.x, planePos3.y, planePos3.z);
+    moonLight.position.set(
+      planePos3.x + moonDir.x * 2500,
+      planePos3.y + moonDir.y * 2500,
+      planePos3.z + moonDir.z * 2500);
+    moonTarget.position.set(planePos3.x, planePos3.y, planePos3.z);
+    if (sunSprite) {
+      sunSprite.position.set(
+        planePos3.x + sunDir.x * SKY_BODY_DIST,
+        planePos3.y + sunDir.y * SKY_BODY_DIST,
+        planePos3.z + sunDir.z * SKY_BODY_DIST);
+    }
+    if (moonSprite) {
+      moonSprite.position.set(
+        planePos3.x + moonDir.x * SKY_BODY_DIST,
+        planePos3.y + moonDir.y * SKY_BODY_DIST,
+        planePos3.z + moonDir.z * SKY_BODY_DIST);
+    }
+  }
+
   // View radius: horizon distance + margin, clamped.
   function viewRadiusFor(alt) {
     var d = Sphere.horizonArc(alt) + 900;
@@ -893,20 +1000,48 @@
     rebuildShipFlocks(visibleTileIds);
   }
 
+  // Cloud field: clouds are static and are only ever (re)spawned beyond the
+  // visible zone — past the fog far distance (3200) and past the curvature
+  // horizon (the inner sphere occludes anything whose sight line crosses the
+  // planet) — so they emerge from the fog / over the horizon instead of
+  // popping into view next to the plane. They are removed only once they are
+  // deep behind the plane, again far outside the visible zone.
+  var CLOUD_COUNT = 170;       // maintained around the plane
+  var CLOUD_SPAWN_MIN = 4400;  // arc metres — fog far + wide-FOV margin
+  var CLOUD_KEEP_MAX = 6600;   // arc metres — despawn beyond (deep in fog)
+  var CLOUD_ALT_MIN = 150, CLOUD_ALT_MAX = 260;
+
+  var cloudMaterial = null;
+  var cloudGeoCache = {};
+  function cloudGeometry(r) {
+    var key = Math.round(r * 2) / 2; // 0.5 m buckets keep the cache small
+    if (!cloudGeoCache[key]) cloudGeoCache[key] = new THREE.IcosahedronGeometry(key, 0);
+    return cloudGeoCache[key];
+  }
+
   function buildCloud() {
+    if (!cloudMaterial) {
+      cloudMaterial = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true, transparent: true, opacity: 0.92 });
+    }
     var group = new THREE.Group();
-    var mat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true, transparent: true, opacity: 0.92 });
     var n = 3 + Math.floor(Math.random() * 3);
     for (var i = 0; i < n; i++) {
       var r = 6 + Math.random() * 9;
-      var blob = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), mat);
+      var blob = new THREE.Mesh(cloudGeometry(r), cloudMaterial);
       blob.position.set((Math.random() - 0.5) * 22, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 14);
       blob.scale.set(1.4, 0.7, 1);
       group.add(blob);
     }
-    // clouds are up to 3x the base size
-    group.scale.setScalar(1 + Math.random() * 2);
+    // Bigger than before (1.3-4x): the field is spread over a wider area now.
+    group.scale.setScalar(1.3 + Math.random() * 2.7);
     return group;
+  }
+
+  // Spawn ring pushed out with altitude: at high altitudes the curvature
+  // horizon moves away, so new clouds must spawn even farther to stay hidden.
+  function cloudSpawnMinArc(alt) {
+    var horizonSum = Sphere.horizonArc(alt) + Sphere.horizonArc(CLOUD_ALT_MAX);
+    return Math.max(CLOUD_SPAWN_MIN, Math.min(6300, horizonSum + 500));
   }
 
   function buildGullMesh() {
@@ -1121,23 +1256,33 @@
     }
   }
 
-  // Clouds ride tangents around the plane (arc 200-1800 m, 150-260 m above
-  // the surface) and are removed once they fall beyond arc 2000 m. No drift.
-  function updateClouds(planeState) {
+  // Keep CLOUD_COUNT static clouds around the plane. Spawn/despawn arcs are
+  // chosen so clouds only ever appear beyond the fog and the planet's
+  // curvature horizon, and disappear deep behind the plane — never inside the
+  // visible zone (also safe across U-turns: clouds behind are kept until they
+  // are far beyond the fog, so turning around never reveals a pop).
+  // opts: { count, minArc, maxArc, keepArc } — the static menu camera uses a
+  // near band built once before the first frame is rendered.
+  function updateClouds(planeState, opts) {
+    opts = opts || {};
+    var count = opts.count != null ? opts.count : CLOUD_COUNT;
+    var minArc = opts.minArc != null ? opts.minArc : cloudSpawnMinArc(planeState.alt);
+    var maxArc = opts.maxArc != null ? opts.maxArc : Math.max(minArc + 300, CLOUD_KEEP_MAX - 200);
+    var keepArc = opts.keepArc != null ? opts.keepArc : CLOUD_KEEP_MAX;
     for (var i = clouds.length - 1; i >= 0; i--) {
       var arc = Sphere.angleBetween(clouds[i].dir, planeState.dir) * Sphere.RADIUS;
-      if (arc > 2000) {
+      if (arc > keepArc) {
         scene.remove(clouds[i].mesh);
         clouds.splice(i, 1);
       }
     }
-    while (clouds.length < 40) {
+    while (clouds.length < count) {
       var cloud = buildCloud();
       var bearing = Math.random() * Math.PI * 2;
-      var arcDist = 200 + Math.random() * 1600;
+      var arcDist = minArc + Math.random() * (maxArc - minArc);
       var tangent = Sphere.tangentForward(planeState.dir, bearing);
       var dir = Sphere.moveAlong(planeState.dir, tangent, arcDist / Sphere.RADIUS);
-      var alt = 150 + Math.random() * 110;
+      var alt = CLOUD_ALT_MIN + Math.random() * (CLOUD_ALT_MAX - CLOUD_ALT_MIN);
       var holder = makeUpGroup(dir, Sphere.RADIUS + alt);
       holder.add(cloud);
       scene.add(holder);
@@ -1626,7 +1771,11 @@
     // planet surface + sky behind the start screen, built once around START_DIR
     var menuView = { dir: START_DIR, alt: 180 };
     updateTerrain(menuView);
-    updateClouds(menuView);
+    // Static menu camera: build a near, visible cloud band once (before the
+    // first frame is rendered, so nothing can pop) instead of the far spawn
+    // ring used in-game.
+    updateClouds(menuView, { count: 46, minArc: 500, maxArc: 2400, keepArc: Infinity });
+    updateSkyBodies(Sphere.posAt(menuView.dir, menuView.alt), menuView.dir);
     // couple of airplanes flying great circles at a distance
     var headings = [0.35, -0.55, 1.15, 0.7, -0.9, 1.5];
     for (var i = 0; i < headings.length; i++) {
@@ -1884,12 +2033,9 @@
     updateCamera(rp, dt);
     applyScreenShake();
 
-    // sun follows the player (constant light direction)
+    // sun & moon anchored to the local sky (fixed above the horizon anywhere)
     var planePos3 = Physics.posOf(rp);
-    if (sunLight) {
-      sunLight.position.set(planePos3.x + 500, planePos3.y + 1100, planePos3.z + 250);
-      sunTarget.position.set(planePos3.x, planePos3.y, planePos3.z);
-    }
+    updateSkyBodies(planePos3, rp.dir);
 
     planeHolder.position.set(planePos3.x, planePos3.y, planePos3.z);
     setHolderOrientation(planeHolder, rp.dir, rp.fwd);
@@ -1899,6 +2045,9 @@
     state.altitude = rp.alt;
     state.speed = rp.speed;
     state.heading = rp.heading;
+    state.dir = rp.dir;
+    state.distance += rp.speed * dt;
+    state.flightTime += dt;
     state.nextRing = ringSet.rings[0] || null;
     if (state.nextRing) {
       state.arrowAngle = Rings.bearingTo(state.nextRing, planePos3, rp.dir, rp.fwd);
@@ -2052,6 +2201,8 @@
       delete stormOverlays[sids[si]];
     }
     lastTime = 0;
+    state.distance = 0;
+    state.flightTime = 0;
     requestAnimationFrame(loop);
   }
 

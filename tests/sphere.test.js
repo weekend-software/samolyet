@@ -218,6 +218,44 @@ test('horizonArc(150) is about 1102 m', () => {
   approx(S.horizonArc(150), 1102, 5);
 });
 
+test('latLonOf: prime meridian/equator point is lat 0, lon 0', () => {
+  const ll = S.latLonOf({ x: 0, y: 0, z: 1 });
+  approx(ll.lat, 0, 1e-9);
+  approx(ll.lon, 0, 1e-9);
+});
+
+test('latLonOf: north pole is lat +90, south pole is lat -90', () => {
+  approx(S.latLonOf({ x: 0, y: 1, z: 0 }).lat, 90, 1e-9);
+  approx(S.latLonOf({ x: 0, y: -1, z: 0 }).lat, -90, 1e-9);
+});
+
+test('latLonOf: east is positive longitude, west is negative', () => {
+  // east = up x north; at (0,0,1) that is (-1,0,0)
+  approx(S.latLonOf({ x: -1, y: 0, z: 0 }).lon, 90, 1e-9);
+  approx(S.latLonOf({ x: 1, y: 0, z: 0 }).lon, -90, 1e-9);
+});
+
+test('latLonOf round-trips with a lat/lon -> dir construction', () => {
+  const toDir = (latDeg, lonDeg) => {
+    const la = latDeg * Math.PI / 180, lo = lonDeg * Math.PI / 180;
+    return {
+      x: -Math.cos(la) * Math.sin(lo),
+      y: Math.sin(la),
+      z: Math.cos(la) * Math.cos(lo)
+    };
+  };
+  const cases = [[0, 0], [45, 90], [-30, -120], [64.4, 12.8], [0, 180], [-89, 45]];
+  for (const [lat, lon] of cases) {
+    const ll = S.latLonOf(toDir(lat, lon));
+    // longitude 180 wraps to -180; compare modulo 360
+    let dLon = ll.lon - lon;
+    while (dLon > 180) dLon -= 360;
+    while (dLon < -180) dLon += 360;
+    approx(ll.lat, lat, 1e-9, `lat for (${lat},${lon})`);
+    approx(dLon, 0, 1e-9, `lon for (${lat},${lon})`);
+  }
+});
+
 test('normalizeAngle wraps into (-pi, pi]', () => {
   approx(S.normalizeAngle(0), 0, EPS);
   approx(S.normalizeAngle(Math.PI * 2 + 0.5), 0.5, 1e-12);

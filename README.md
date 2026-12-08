@@ -2,7 +2,7 @@
 
 A casual HTML5 3D arcade flight simulator on a **tiny spherical planet**. The world is a Goldberg-style hex mesh: 4002 surface tiles (hexagons with 12 pentagons at the icosahedron corners), ~250 m across, forming a planet with a 4.2 km radius and a ~26.4 km circumference — small enough to **fly around the world in a few minutes**. Terrain is a patchwork of colored fields, seas with ships and gulls, cities and villages. Thread rings for points; the ring route wraps around the sphere, so you can circumnavigate. No fuel limit — just score-chasing with slow, deliberate turns. Your pilot gets tired over time (~2 minutes to exhaust): below 25% they start yawning, and at 0% you lose control and fall out of the sky until you respawn. A smooth engine hum follows your speed.
 
-Flying "straight" traces a great circle: keep the nose steady and you will return to your starting point after one circumference. All motion is spherical — position is a direction on the sphere plus altitude, forward is parallel-transported along the path, and the camera's up vector always points radially outward.
+Flying "straight" traces a great circle: keep the nose steady and you will return to your starting point after one circumference. All motion is spherical — position is a direction on the sphere plus altitude, forward is parallel-transported along the path, and the camera's up vector always points radially outward. The sky carries a warm strong **sun** on one side and a cool weak **moon** on the other; both are anchored above the local horizon everywhere on the planet, and the clouds are lit by them. Clouds never pop into view: they only emerge from the fog / over the curved horizon and fade out deep behind the plane.
 
 ## Play
 
@@ -42,7 +42,7 @@ Speed multipliers (linear between anchors, clamped at the ends):
 | 300 m/s | ×5.0 (500%) |
 | 330 m/s | ×10.0 (1000%) |
 
-The multiplier shown on the GPS device in the HUD reflects your current speed — it is what a ring pass right now would earn.
+The multiplier shown on the tablet in the HUD reflects your current speed — it is what a ring pass right now would earn.
 
 ## Development
 
@@ -56,8 +56,8 @@ Pure logic modules (`src/logic/*.js`) are Three.js-free and unit-tested. The ren
 
 - `index.html` — entry page
 - `src/main.js` — entry point + keyboard wiring
-- `src/game.js` — Three.js scene, camera, loop, crash/respawn (spherical scene: merged hex-tile mesh, radial camera up, tile-local props)
-- `src/hud.js` — DOM HUD (GPS device, altimeter, compass, speedometer, FPS)
+- `src/game.js` — Three.js scene, camera, loop, crash/respawn (spherical scene: merged hex-tile mesh, radial camera up, tile-local props, sun/moon sky lights, fog-and-horizon cloud field)
+- `src/hud.js` — DOM HUD (GPS coords device, score tablet, radio tablet, altimeter, compass, speedometer, FPS)
 - `src/logic/sphere.js` — spherical vector math: great circles, parallel transport, tangent frames, horizon distance (pure)
 - `src/logic/physics.js` — plane physics on the sphere: direction + altitude state, great-circle motion (pure)
 - `src/logic/terrain.js` — Goldberg hex planet: 4002 tiles, regions (sea/city/village/field), buildings (pure)

@@ -1,5 +1,13 @@
 # SAMOLYET - TODO
 
+## Clouds, sun/moon lighting, HUD rework (2026-12-08)
+
+- [x] Clouds no longer appear next to the plane: they spawn only beyond the fog far distance and the curvature horizon (emerge from fog / over the horizon), despawn deep behind the plane; the spawn ring moves out with altitude; menu sky is built once before the first frame
+- [x] Warm strong sun + cool weak moon as the only sky lights, anchored to the local geographic frame (azimuth/elevation above the horizon) — clouds are lit consistently in both hemispheres; visible sun/moon glow discs in the sky
+- [x] GPS device now shows the plane's sphere coordinates (LAT/LON/ALT via new pure `Sphere.latLonOf`) and sits top-center
+- [x] Score, multiplier, top score, rings, streak, distance and flight time moved to a "tablet" device (1 GPS wide, 2 GPS tall) at the top right
+- [x] Radio messages moved to a separate persistent tablet at the top left (standby state when idle)
+
 ## Camera orbit + planet surface polish (2026-12-08)
 
 - [x] Orbit camera around the plane while holding LMB and dragging (yaw around the radial up + pitch; camera kept above the surface, view centres on the plane as the orbit grows)

@@ -7,20 +7,29 @@
   <style>
     html, body { margin: 0; padding: 0; overflow: hidden; height: 100%; background: #0b1220; }
     #c { display: block; width: 100vw; height: 100vh; }
-    #hud { position: fixed; inset: 0; color: #fff; font-family: system-ui, sans-serif; user-select: none; pointer-events: none; }
+    #hud { position: fixed; inset: 0; color: #fff; font-family: system-ui, sans-serif; user-select: none; pointer-events: none; --gps-w: 208px; --gps-h: 118px; }
     .hud-label { font-size: 10px; letter-spacing: 2px; opacity: 0.75; text-transform: uppercase; }
 
-    /* GPS device (score / rings / streak) */
-    #gps-device { position: absolute; top: 14px; left: 14px; background: linear-gradient(160deg, #2a3245, #161c28); border: 2px solid #3a4358; border-radius: 14px; padding: 10px 12px 12px; box-shadow: 0 6px 18px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.08); min-width: 168px; }
-    #gps-device .gps-brand { display: flex; justify-content: space-between; align-items: center; font-size: 9px; letter-spacing: 2px; color: #8fa0bd; margin-bottom: 6px; }
-    #gps-device .gps-brand .gps-dot { width: 7px; height: 7px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 6px #4ade80; animation: gps-blink 1.6s infinite; }
+    /* Device chrome shared by the GPS and the tablet. --gps-w/--gps-h is the
+       base unit: the GPS is 1x1, the tablet is 1 wide x 2 tall. */
+    .gps-brand { display: flex; justify-content: space-between; align-items: center; font-size: 9px; letter-spacing: 2px; color: #8fa0bd; margin-bottom: 4px; }
+    .gps-dot { width: 7px; height: 7px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 6px #4ade80; animation: gps-blink 1.6s infinite; }
     @keyframes gps-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
-    #gps-screen { background: #0c2417; border-radius: 8px; padding: 10px 12px; border: 1px solid #1d3a26; box-shadow: inset 0 2px 8px rgba(0,0,0,0.7); font-family: 'Courier New', monospace; }
-    .hud-multiplier { font-size: 13px; font-weight: 700; color: #ffd479; text-shadow: 0 0 8px rgba(255, 212, 121, 0.5); line-height: 1; margin-top: 2px; }
-    #hud-top { font-family: 'Courier New', monospace; font-size: 11px; letter-spacing: 1px; color: #8fa0bd; margin-bottom: 4px; }
-    #hud-score { font-size: 34px; font-weight: 700; color: #7dffa8; text-shadow: 0 0 10px rgba(125,255,168,0.5); line-height: 1; letter-spacing: 1px; }
-    .gps-row { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; font-size: 12px; color: #4fd67f; }
+    .gps-row { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: #4fd67f; }
     .gps-row span { white-space: nowrap; }
+    .gps-row .gps-k { opacity: 0.65; }
+
+    /* GPS device — plane coordinates on the sphere, top center */
+    #gps-device { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); width: var(--gps-w); height: var(--gps-h); box-sizing: border-box; display: flex; flex-direction: column; background: linear-gradient(160deg, #2a3245, #161c28); border: 2px solid #3a4358; border-radius: 14px; padding: 8px 12px 10px; box-shadow: 0 6px 18px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.08); }
+    #gps-screen { background: #0c2417; border-radius: 8px; padding: 6px 10px; border: 1px solid #1d3a26; box-shadow: inset 0 2px 8px rgba(0,0,0,0.7); font-family: 'Courier New', monospace; flex: 1; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-evenly; }
+
+    /* Tablet device — score & flight stats, top right. 1 GPS wide, 2 GPS tall. */
+    #tablet-device { position: absolute; top: 14px; right: 14px; width: var(--gps-w); height: calc(var(--gps-h) * 2); box-sizing: border-box; display: flex; flex-direction: column; background: linear-gradient(160deg, #2a3245, #161c28); border: 2px solid #3a4358; border-radius: 14px; padding: 8px 12px 10px; box-shadow: 0 6px 18px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.08); }
+    #tablet-screen { background: #0c2417; border-radius: 8px; padding: 7px 10px; border: 1px solid #1d3a26; box-shadow: inset 0 2px 8px rgba(0,0,0,0.7); font-family: 'Courier New', monospace; flex: 1; box-sizing: border-box; }
+    #tablet-screen .gps-row { margin-top: 4px; font-size: 12px; }
+    .tab-label { font-size: 9px; letter-spacing: 2px; color: #8fa0bd; text-transform: uppercase; margin-top: 2px; }
+    .hud-multiplier { font-size: 13px; font-weight: 700; color: #ffd479; text-shadow: 0 0 8px rgba(255, 212, 121, 0.5); line-height: 1; margin-top: 2px; }
+    #hud-score { font-size: 26px; font-weight: 700; color: #7dffa8; text-shadow: 0 0 10px rgba(125,255,168,0.5); line-height: 1.15; letter-spacing: 1px; }
 
     /* Altimeter */
     #altimeter { position: absolute; left: 18px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; background: rgba(10,16,28,0.72); border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; padding: 10px 8px; }
@@ -85,7 +94,7 @@
     #hud-crash { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); color: #ff6b6b; font-weight: 700; font-size: 20px; display: none; text-shadow: 0 2px 8px rgba(0,0,0,0.7); }
 
     /* Start screen — hide flight devices while the menu is shown */
-    body.menu-mode #speedometer, body.menu-mode #autopilot-chip, body.menu-mode #altimeter, body.menu-mode #compass, body.menu-mode #gps-device, body.menu-mode #fatigue-meter { display: none; }
+    body.menu-mode #speedometer, body.menu-mode #autopilot-chip, body.menu-mode #altimeter, body.menu-mode #compass, body.menu-mode #gps-device, body.menu-mode #tablet-device, body.menu-mode #radio-notification, body.menu-mode #fatigue-meter { display: none; }
 
     /* Start screen — live game world behind (sky, ground, distant planes) */
     #start-screen { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 5vh 24px 4vh; background: linear-gradient(to bottom, rgba(11,18,32,0.55) 0%, rgba(11,18,32,0) 28%, rgba(11,18,32,0) 62%, rgba(11,18,32,0.55) 100%); font-family: system-ui, sans-serif; user-select: none; }
@@ -118,11 +127,13 @@
     #select-screen .select-colors { display: flex; gap: 12px; }
     #select-screen .color-swatch { width: 34px; height: 34px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.25); cursor: pointer; transition: transform 0.12s ease, box-shadow 0.12s ease; }
     #select-screen .color-swatch.selected { border-color: #ffd700; box-shadow: 0 0 16px rgba(255,215,0,0.7); transform: scale(1.2); }
-    /* Radio notification */
-    #radio-notification { position: absolute; top: 14px; right: 14px; max-width: 330px; background: linear-gradient(160deg, #2a3245, #161c28); border: 2px solid #3a4358; border-radius: 14px; padding: 10px 12px; box-shadow: 0 6px 18px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.08); display: none; }
-    #radio-notification .radio-header { display: flex; justify-content: space-between; align-items: center; font-size: 9px; letter-spacing: 2px; color: #8fa0bd; margin-bottom: 6px; }
+    /* Radio tablet — top-left device for radio messages */
+    #radio-notification { position: absolute; top: 14px; left: 14px; width: 252px; box-sizing: border-box; background: linear-gradient(160deg, #2a3245, #161c28); border: 2px solid #3a4358; border-radius: 14px; padding: 8px 12px 10px; box-shadow: 0 6px 18px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.08); }
+    #radio-notification .radio-header { display: flex; justify-content: space-between; align-items: center; font-size: 9px; letter-spacing: 2px; color: #8fa0bd; margin-bottom: 4px; }
     #radio-notification .radio-dot { width: 7px; height: 7px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 6px #4ade80; animation: gps-blink 1.2s infinite; }
-    #radio-notification #radio-text { font-family: 'Courier New', monospace; font-size: 13px; color: #7dffa8; line-height: 1.5; text-shadow: 0 0 8px rgba(125,255,168,0.4); }
+    #radio-screen { background: #0c2417; border-radius: 8px; padding: 7px 10px; border: 1px solid #1d3a26; box-shadow: inset 0 2px 8px rgba(0,0,0,0.7); min-height: 62px; box-sizing: border-box; }
+    #radio-text { font-family: 'Courier New', monospace; font-size: 12px; color: #7dffa8; line-height: 1.5; text-shadow: 0 0 8px rgba(125,255,168,0.4); }
+    #radio-text.standby { color: #37875a; text-shadow: none; }
   </style>
 </head>
 <body>
@@ -142,16 +153,31 @@
     <div id="gps-device">
       <div class="gps-brand"><span>GPS-9000</span><span class="gps-dot"></span></div>
       <div id="gps-screen">
-        <div id="hud-top">TOP: 0 · Streak: 0</div>
+        <div class="gps-row"><span class="gps-k">LAT</span><span id="hud-lat">0.0° N</span></div>
+        <div class="gps-row"><span class="gps-k">LON</span><span id="hud-lon">0.0° E</span></div>
+        <div class="gps-row"><span class="gps-k">ALT</span><span id="hud-alt">150 m</span></div>
+      </div>
+    </div>
+
+    <div id="tablet-device">
+      <div class="gps-brand"><span>TABLET-07</span><span class="gps-dot"></span></div>
+      <div id="tablet-screen">
+        <div class="tab-label">Score</div>
         <div id="hud-score">0</div>
         <div id="hud-multiplier" class="hud-multiplier">×1.0</div>
-        <div class="gps-row"><span id="hud-rings">Rings: 0</span><span id="hud-streak">Streak: 0</span></div>
+        <div class="gps-row"><span class="gps-k">TOP</span><span id="hud-top">0</span></div>
+        <div class="gps-row"><span class="gps-k">RINGS</span><span id="hud-rings">0</span></div>
+        <div class="gps-row"><span class="gps-k">STREAK</span><span id="hud-streak">0</span></div>
+        <div class="gps-row"><span class="gps-k">DIST</span><span id="hud-dist">0 m</span></div>
+        <div class="gps-row"><span class="gps-k">TIME</span><span id="hud-time">00:00</span></div>
       </div>
     </div>
 
     <div id="radio-notification">
-      <div class="radio-header"><span>RADIO</span><span class="radio-dot"></span></div>
-      <div id="radio-text"></div>
+      <div class="radio-header"><span>RADIO · 121.50</span><span class="radio-dot"></span></div>
+      <div id="radio-screen">
+        <div id="radio-text" class="standby">· · · scanning · · ·</div>
+      </div>
     </div>
 
     <div id="altimeter">

@@ -29,13 +29,36 @@
     scale.innerHTML = '<div id="next-ring-marker" class="next-ring-marker"></div>' + html;
   }
 
+  function formatDistance(m) {
+    if (m < 1000) return Math.round(m) + ' m';
+    return (m / 1000).toFixed(2) + ' km';
+  }
+
+  function formatTime(sec) {
+    var s = Math.floor(sec % 60);
+    var m = Math.floor(sec / 60);
+    return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+  }
+
   function update(state) {
     if (!state) return;
-    // GPS device (score / rings / streak)
+    // GPS device — the plane's coordinates on the sphere (lat / lon / alt)
+    var S = globalThis.Sphere;
+    var latEl = el('hud-lat');
+    var lonEl = el('hud-lon');
+    var altEl = el('hud-alt');
+    if (state.dir && S && typeof S.latLonOf === 'function') {
+      var ll = S.latLonOf(state.dir);
+      if (latEl) latEl.textContent = Math.abs(ll.lat).toFixed(1) + '° ' + (ll.lat >= 0 ? 'N' : 'S');
+      if (lonEl) lonEl.textContent = Math.abs(ll.lon).toFixed(1) + '° ' + (ll.lon >= 0 ? 'E' : 'W');
+    }
+    if (altEl) altEl.textContent = Math.round(state.altitude) + ' m';
+
+    // Tablet — score, next-ring multiplier and flight stats
     var top = el('hud-top');
     if (top) {
       var ts = state.topScore || { score: 0, streak: 0 };
-      top.textContent = 'TOP: ' + ts.score + ' · Streak: ' + ts.streak;
+      top.textContent = ts.score;
     }
     var score = el('hud-score');
     if (score) score.textContent = state.score;
@@ -54,12 +77,16 @@
       mult.style.color = m >= 5 ? '#ff8a5c' : (m >= 2 ? '#ffd479' : '#9fd4ff');
     }
     var rings = el('hud-rings');
-    if (rings) rings.textContent = 'Rings: ' + state.ringsPassed;
+    if (rings) rings.textContent = state.ringsPassed;
     var streak = el('hud-streak');
     if (streak) {
       var sm = Math.round(streakMult * 10) / 10;
-      streak.textContent = 'Streak: ' + state.streak + ' (×' + sm.toFixed(1) + ')';
+      streak.textContent = state.streak + ' (×' + sm.toFixed(1) + ')';
     }
+    var dist = el('hud-dist');
+    if (dist) dist.textContent = formatDistance(state.distance || 0);
+    var time = el('hud-time');
+    if (time) time.textContent = formatTime(state.flightTime || 0);
 
     // Altimeter
     var scale = el('alt-scale');
@@ -127,15 +154,16 @@
     var fatVal = el('hud-fatigue');
     if (fatVal) fatVal.textContent = Math.round(e) + '%';
 
-    // Radio notification
-    var radio = el('radio-notification');
+    // Radio tablet — persistent device: standby text when idle, the message
+    // when one arrives.
     var radioText = el('radio-text');
-    if (radio && radioText) {
+    if (radioText) {
       if (state.notification) {
-        radio.style.display = 'block';
         radioText.textContent = state.notification;
+        radioText.classList.remove('standby');
       } else {
-        radio.style.display = 'none';
+        radioText.textContent = '· · · scanning · · ·';
+        radioText.classList.add('standby');
       }
     }
 
