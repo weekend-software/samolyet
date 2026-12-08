@@ -1,5 +1,12 @@
 # SAMOLYET - TODO
 
+## Gull fix: no more "lying" gulls at sea-tile centres (2026-12-09)
+
+- [x] Gulls are placed on their orbit the moment they are built (`positionGull` shared by build + per-frame update) — a gull mesh can never sit at the tile centre / water level again
+- [x] The menu backdrop animates gulls too (`menuLoop` calls `updateGulls`) — they circle over the sea on the start screen instead of standing frozen
+- [x] `start()` removes menu-built gull/ship groups from the scene before clearing the maps — the 496 frozen orphan gulls that used to leak into the game are gone (flying flocks kept)
+- [x] Regression guards: `tests/gulls.test.js` (build-time placement, menu animation, orphan cleanup); behavioural repro verified red→green
+
 ## Clouds, sun/moon lighting, HUD rework (2026-12-08)
 
 - [x] Clouds no longer appear next to the plane: they spawn only beyond the fog far distance and the curvature horizon (emerge from fog / over the horizon), despawn deep behind the plane; the spawn ring moves out with altitude; menu sky is built once before the first frame

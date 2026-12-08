@@ -1450,7 +1450,12 @@
         var mesh = buildGullMesh();
         mesh.scale.setScalar(0.85 + ((b * 37) % 30) / 100);
         group.add(mesh);
-        parts.push({ mesh: mesh, bird: flock.birds[b] });
+        var part = { mesh: mesh, bird: flock.birds[b] };
+        // Place on the orbit right away so a gull is never left sitting at the
+        // tile centre (which is what made menu gulls look like they were lying
+        // on the water) even before the first updateGulls call.
+        positionGull(part);
+        parts.push(part);
       }
       scene.add(group);
       gullFlocks[tile.id] = { flock: flock, group: group, parts: parts, dir: tile.dir, frame: Sphere.frame(tile.dir) };
@@ -1463,24 +1468,30 @@
     }
   }
 
+  // Place one gull on its orbit at the current gullTime. Shared by the build
+  // step (so a gull is never left sitting at the tile centre) and the per-frame
+  // update (so flocks keep flying).
+  function positionGull(part) {
+    var p = Birds.birdPosition(part.bird, gullTime);
+    // tile-local coords: X = north, Y = east, Z = radial up
+    part.mesh.position.set(p.n, p.e, p.alt);
+    var h = p.heading;
+    _up.set(0, 0, 1);
+    _fwd.set(Math.cos(h), Math.sin(h), 0);
+    _right.crossVectors(_up, _fwd);
+    _basisM.makeBasis(_right, _up, _fwd);
+    part.mesh.quaternion.setFromRotationMatrix(_basisM);
+    var flap = p.flap * 0.8;
+    part.mesh.userData.leftWing.rotation.z = flap;
+    part.mesh.userData.rightWing.rotation.z = -flap;
+  }
+
   function updateGulls(dt) {
     gullTime += dt;
     for (var flockId in gullFlocks) {
       var entry = gullFlocks[flockId];
       for (var j = 0; j < entry.parts.length; j++) {
-        var part = entry.parts[j];
-        var p = Birds.birdPosition(part.bird, gullTime);
-        // tile-local coords: X = north, Y = east, Z = radial up
-        part.mesh.position.set(p.n, p.e, p.alt);
-        var h = p.heading;
-        _up.set(0, 0, 1);
-        _fwd.set(Math.cos(h), Math.sin(h), 0);
-        _right.crossVectors(_up, _fwd);
-        _basisM.makeBasis(_right, _up, _fwd);
-        part.mesh.quaternion.setFromRotationMatrix(_basisM);
-        var flap = p.flap * 0.8;
-        part.mesh.userData.leftWing.rotation.z = flap;
-        part.mesh.userData.rightWing.rotation.z = -flap;
+        positionGull(entry.parts[j]);
       }
     }
   }
@@ -1806,6 +1817,9 @@
     menuAnimId = requestAnimationFrame(menuLoop);
     var dt = 0.016;
     menuTime += dt;
+    // Keep the sea gulls flying in the menu backdrop too — otherwise they sit
+    // frozen at their orbit build positions instead of circling.
+    updateGulls(dt);
     for (var i = 0; i < menuPlanes.length; i++) {
       var mp = menuPlanes[i];
       // fly a great circle
@@ -2187,8 +2201,13 @@
     planeHolder.add(planeMesh);
     scene.add(planeHolder);
     initParticles();
+    // Remove the ambient groups built for the menu scene before forgetting
+    // them: otherwise their meshes stay in the scene as untracked orphans —
+    // frozen gulls sitting at sea-tile centres for the whole game.
+    for (var gid in gullFlocks) scene.remove(gullFlocks[gid].group);
     gullFlocks = {};
     gullTime = 0;
+    for (var sid in shipFlocks) scene.remove(shipFlocks[sid].group);
     shipFlocks = {};
     shipTime = 0;
     nextGullCrySec = 0;
