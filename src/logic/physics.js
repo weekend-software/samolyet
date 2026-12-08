@@ -1,5 +1,10 @@
-// Pure plane physics — no Three.js dependency.
+// Pure plane physics on a sphere — no Three.js dependency.
+// The plane's position is a unit direction vector `dir` on the planet surface
+// plus a scalar altitude `alt`. Its forward vector `fwd` is tangent to the
+// sphere and parallel-transported along the path, so "flying straight" traces
+// a great circle and the plane can circumnavigate the planet.
 (function () {
+  const S = globalThis.Sphere;
   const CRUISE_SPEED = 60;
   const MIN_SPEED = 30;
   const MAX_SPEED = 330;
@@ -36,21 +41,34 @@
     return TYPE_MODIFIERS[type] || TYPE_MODIFIERS.jet;
   }
 
+  const DEFAULT_DIR = { x: 0, y: 0, z: 1 };
+
   function createPlane(opts) {
     opts = opts || {};
     var type = opts.type || 'jet';
     var modifiers = typeModifiers(type);
+    var dir = S.normalize(opts.dir || DEFAULT_DIR);
+    var heading = opts.heading != null ? opts.heading : 0;
+    var fwd = S.tangentForward(dir, heading);
     return {
-      pos: Object.assign({ x: 0, y: 150, z: 0 }, opts.pos || {}),
-      heading: opts.heading != null ? opts.heading : 0,
+      dir: dir,
+      alt: opts.alt != null ? opts.alt : 150,
+      fwd: fwd,
+      heading: S.headingFromFwd(dir, fwd),
       pitch: opts.pitch != null ? opts.pitch : 0,
       roll: opts.roll != null ? opts.roll : 0,
       speed: opts.speed != null ? opts.speed : CRUISE_SPEED,
       type: type,
       maxSpeed: opts.maxSpeed != null ? opts.maxSpeed : modifiers.maxSpeed,
       maneuver: modifiers.maneuver,
-      accel: modifiers.accel
+      accel: modifiers.accel,
+      fallSpeed: 0
     };
+  }
+
+  // 3D world position of the plane (for rendering, ring checks, etc.)
+  function posOf(state) {
+    return S.posAt(state.dir, state.alt);
   }
 
   function approach(current, target, rate) {
@@ -71,7 +89,8 @@
     const rate = APPROACH * maneuver * dt;
     state.pitch = approach(state.pitch, pitchTarget, rate);
     state.roll = approach(state.roll, rollTarget, rate);
-    state.heading += state.roll * TURN_RATE * maneuver * dt;
+    // turn: rotate the tangent forward around the local up (heading += roll*dt*rate)
+    state.fwd = S.turnFwd(state.dir, state.fwd, state.roll * TURN_RATE * maneuver * dt);
     // speed control: an explicit speedTarget (e.g. from the autopilot) is
     // approached smoothly. Otherwise I increases toward MAX, K decreases
     // toward MIN, neither falls back to CRUISE
@@ -99,27 +118,35 @@
       // fallback to cruise from higher values
       state.speed = approach(state.speed, CRUISE_SPEED, SPEED_FALLBACK * dt);
     }
-    state.pos.y += state.pitch * state.speed * CLIMB_FACTOR * maneuver * dt;
+    // climb / descend
+    state.alt += state.pitch * state.speed * CLIMB_FACTOR * maneuver * dt;
     // slowly drop altitude when flying slower than SLOW_SPEED
     if (state.speed < SLOW_SPEED) {
-      state.pos.y -= SLOW_DROP_RATE * dt;
+      state.alt -= SLOW_DROP_RATE * dt;
     }
     // free fall (pass-out): a body accelerating down, capped at MAX_FALL_SPEED
     if (controls.freeFall) {
       state.fallSpeed = Math.min((state.fallSpeed || 0) + FREE_FALL_ACCEL * dt, MAX_FALL_SPEED);
-      state.pos.y -= state.fallSpeed * dt;
+      state.alt -= state.fallSpeed * dt;
     } else {
       state.fallSpeed = 0;
     }
-    if (state.pos.y < MIN_ALTITUDE) state.pos.y = MIN_ALTITUDE;
-    state.pos.x += Math.sin(state.heading) * state.speed * dt;
-    state.pos.z += Math.cos(state.heading) * state.speed * dt;
+    if (state.alt < MIN_ALTITUDE) state.alt = MIN_ALTITUDE;
+    // move along the great circle: rotate dir toward fwd, then parallel-transport fwd
+    const radius = S.RADIUS + state.alt;
+    const arcAngle = (state.speed * dt) / radius;
+    const dirOld = state.dir;
+    state.dir = S.moveAlong(dirOld, state.fwd, arcAngle);
+    state.fwd = S.parallelTransport(dirOld, state.fwd, state.dir);
+    // derived heading in the local tangent frame
+    state.heading = S.headingFromFwd(state.dir, state.fwd);
     return state;
   }
 
   globalThis.Physics = {
     createPlane: createPlane,
     updatePlane: updatePlane,
+    posOf: posOf,
     CRUISE_SPEED: CRUISE_SPEED,
     MIN_SPEED: MIN_SPEED,
     MAX_SPEED: MAX_SPEED,
