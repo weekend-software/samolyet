@@ -2152,6 +2152,15 @@
     updateSelectionUI();
   }
 
+  // Demo mode (?demo): pick a plane type and colour at random and start the
+  // flight right away, skipping the start and selection screens.
+  function pickRandomPlane(type) {
+    var t = type || planeTypes[Math.floor(Math.random() * planeTypes.length)];
+    selectedIndex = planeTypes.indexOf(t);
+    selectedColorIndex = Math.floor(Math.random() * colors.length);
+    updateSelectionUI();
+  }
+
   function start() {
     if (window.__game._started) return;
     window.__game._started = true;
@@ -2228,6 +2237,7 @@
   window.__game = {
     state: state,
     initMenu: initMenu,
+    pickRandomPlane: pickRandomPlane,
     screen: function () { return screen; },
     setKey: function (code, down) {
       if (screen === 'start') {
